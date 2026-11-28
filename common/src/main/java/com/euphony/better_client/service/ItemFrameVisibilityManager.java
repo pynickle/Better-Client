@@ -8,25 +8,25 @@ import net.minecraft.core.BlockPos;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static com.euphony.better_client.BetterClient.LOGGER;
 
 public class ItemFrameVisibilityManager {
     private static final Map<String, Set<BlockPos>> hiddenFramesByWorld = new HashMap<>();
-    private static final Set<BlockPos> currentWorldHiddenFrames = ConcurrentHashMap.newKeySet();
-    private static final String STORED_FILE_NAME = "item_frame_visibility.json";
+    private static final Set<BlockPos> currentWorldHiddenFrames = new HashSet<>();
+    private static final String LEGACY_FILE_NAME = "item_frame_visibility.json";
 
     private static String currentWorldId = "";
-    private static boolean storedFileDiscarded;
+    private static boolean legacyFileRemoved;
 
     private ItemFrameVisibilityManager() {
     }
 
     public static void clientLevelLoad(ClientLevel level) {
-        discardStoredFile();
+        removeLegacyFile();
         activateWorld(LevelUtils.getCurrentWorldKey(level));
     }
 
@@ -70,15 +70,15 @@ public class ItemFrameVisibilityManager {
         hiddenFramesByWorld.put(currentWorldId, Set.copyOf(currentWorldHiddenFrames));
     }
 
-    private static void discardStoredFile() {
-        if (storedFileDiscarded) {
+    private static void removeLegacyFile() {
+        if (legacyFileRemoved) {
             return;
         }
-        storedFileDiscarded = true;
         try {
-            Files.deleteIfExists(DataUtils.getDataDir().resolve(STORED_FILE_NAME));
+            Files.deleteIfExists(DataUtils.getDataDir().resolve(LEGACY_FILE_NAME));
+            legacyFileRemoved = true;
         } catch (IOException e) {
-            LOGGER.warn("[BetterClient] Failed to remove item frame visibility file", e);
+            LOGGER.warn("[BetterClient] Failed to remove leftover item frame visibility file", e);
         }
     }
 }
