@@ -3,6 +3,7 @@ package com.euphony.better_client.utils.mc;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
@@ -48,5 +49,21 @@ public class TradingUtils {
 
         Entity crosshairTarget = minecraft.crosshairPickEntity;
         return isTradableMerchant(crosshairTarget) ? crosshairTarget : null;
+    }
+
+    /**
+     * The server opens a merchant screen only for a living, idle trader. Baby, sleeping, and
+     * already-trading villagers consume the interaction without a screen.
+     */
+    public static boolean expectsMerchantScreen(Entity entity) {
+        if (!isTradableMerchant(entity)) {
+            return false;
+        }
+
+        if (entity instanceof AbstractVillager villager) {
+            return !villager.isBaby() && !villager.isTrading() && !villager.isSleeping();
+        }
+
+        return ((Merchant) entity).getTradingPlayer() == null;
     }
 }

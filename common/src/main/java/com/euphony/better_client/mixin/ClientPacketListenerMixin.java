@@ -50,8 +50,10 @@ public class ClientPacketListenerMixin {
     }
 
     @Inject(at = @At("HEAD"), method = "handleMerchantOffers", cancellable = true)
-    public void onHandleMerchantOffers(ClientboundMerchantOffersPacket packet, CallbackInfo ci) {
-        if (!config.enableTradingHud || better_client$onNetworkThread()) return;
+    private void better_client$onHandleMerchantOffers(ClientboundMerchantOffersPacket packet, CallbackInfo ci) {
+        if (better_client$skipTradingPacket()) {
+            return;
+        }
 
         MerchantInfo.getInstance().setOffers(packet.getOffers());
 
@@ -61,13 +63,25 @@ public class ClientPacketListenerMixin {
     }
 
     @Inject(at = @At("HEAD"), method = "handleOpenScreen", cancellable = true)
-    public void onHandleOpenScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
-        if (!config.enableTradingHud || better_client$onNetworkThread()) return;
+    private void better_client$onHandleOpenScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
+        if (better_client$skipTradingPacket()) {
+            return;
+        }
 
         if (packet.getType() == MenuType.MERCHANT && TradingHudEvent.claimHudScreen(packet.getContainerId())) {
             ci.cancel();
             better_client$closeContainer(packet.getContainerId());
+            return;
         }
+
+        if (packet.getType() != MenuType.MERCHANT) {
+            TradingHudEvent.discardPlayerInteractionForOtherScreen();
+        }
+    }
+
+    @Unique
+    private static boolean better_client$skipTradingPacket() {
+        return !config.enableTradingHud || better_client$onNetworkThread();
     }
 
     // Packet handlers run once on the network thread, then again on the main thread after the thread hop.
