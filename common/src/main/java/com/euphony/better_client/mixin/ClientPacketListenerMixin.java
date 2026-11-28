@@ -51,30 +51,30 @@ public class ClientPacketListenerMixin {
 
     @Inject(at = @At("HEAD"), method = "handleMerchantOffers", cancellable = true)
     public void onHandleMerchantOffers(ClientboundMerchantOffersPacket packet, CallbackInfo ci) {
-        if (!config.enableTradingHud) return;
+        if (!config.enableTradingHud || better_client$onNetworkThread()) return;
 
         MerchantInfo.getInstance().setOffers(packet.getOffers());
 
-        if (!TradingHudEvent.isWindowOpen() && better_client$isTargetingMerchantEntity()) {
+        if (TradingHudEvent.completeHudOffers(packet.getContainerId())) {
             ci.cancel();
         }
     }
 
     @Inject(at = @At("HEAD"), method = "handleOpenScreen", cancellable = true)
     public void onHandleOpenScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
-        if (!config.enableTradingHud) return;
+        if (!config.enableTradingHud || better_client$onNetworkThread()) return;
 
-        if (!TradingHudEvent.isWindowOpen() && packet.getType() == MenuType.MERCHANT
-                && better_client$isTargetingMerchantEntity()) {
+        if (packet.getType() == MenuType.MERCHANT && TradingHudEvent.claimHudScreen(packet.getContainerId())) {
             ci.cancel();
             better_client$closeContainer(packet.getContainerId());
         }
     }
 
-    // Merchants not backed by an entity (e.g. other mods' blocks) must open normally.
+    // Packet handlers run once on the network thread, then again on the main thread after the thread hop.
+    // The trading state is main-thread only, so each packet must be processed exactly once, on the main thread.
     @Unique
-    private static boolean better_client$isTargetingMerchantEntity() {
-        return Minecraft.getInstance().crosshairPickEntity instanceof net.minecraft.world.item.trading.Merchant;
+    private static boolean better_client$onNetworkThread() {
+        return !Minecraft.getInstance().isSameThread();
     }
 
     @Unique
