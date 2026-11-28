@@ -23,6 +23,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
@@ -54,6 +55,9 @@ public final class BundlePanelScreen {
     private static final int BOTTOM_PADDING = 7;
     /** How far a vanilla-aligned count and its drop shadow reach past the bottom of its cell. */
     private static final int COUNT_OVERHANG = 2;
+    /** Delay before showing the working status bar so single-tick transfers never flicker it. */
+    private static final long BUSY_DISPLAY_DELAY_NS = 200_000_000L;
+    private static final int STATUS_MAX_LINES = 2;
     private static final Identifier INVENTORY = Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
     private static final Identifier BUTTON = Identifier.withDefaultNamespace("widget/button");
     private static final Identifier BUTTON_HOVER = Identifier.withDefaultNamespace("widget/button_highlighted");
@@ -73,6 +77,7 @@ public final class BundlePanelScreen {
     private State shown;
     private Outcome lastOutcome;
     private long failureUntil;
+    private long busySince;
 
     public BundlePanelScreen(InventoryScreen screen) {
         this.screen = screen;
@@ -89,7 +94,7 @@ public final class BundlePanelScreen {
 
     public EditBox searchField() { return search; }
     public void tick() { session.inputHeld(anyInputHeld()); session.tick(); }
-    public void close() { focusSearch(false); draggingScrollbar = false; session.cancel(); }
+    public void close() { focusSearch(false); draggingScrollbar = false; busySince = 0; session.cancel(); }
 
     private boolean anyInputHeld() {
         if (SDLMouse.SDL_GetMouseState((FloatBuffer) null, (FloatBuffer) null) != 0) return true;
@@ -203,15 +208,21 @@ public final class BundlePanelScreen {
         if (shown.entries().isEmpty()) {
             renderEmptyBadge(graphics, grid, text(search.getValue().isEmpty() ? "empty" : "no_results"));
         }
+        long now = System.nanoTime();
+        if (session.busy()) {
+            if (busySince == 0) busySince = now;
+        } else {
+            busySince = 0;
+        }
         Outcome outcome = session.outcome();
         if (outcome != lastOutcome) {
             lastOutcome = outcome;
-            failureUntil = outcome.failure() == Failure.NONE ? 0 : System.nanoTime() + 4_000_000_000L;
+            failureUntil = outcome.failure() == Failure.NONE ? 0 : now + 4_000_000_000L;
         }
-        if (session.busy()) {
-            renderStatusBar(graphics, grid, text("working"), false);
-        } else if (System.nanoTime() < failureUntil) {
-            renderStatusBar(graphics, grid, failure(outcome.failure()), true);
+        if (busySince != 0 && now - busySince >= BUSY_DISPLAY_DELAY_NS) {
+            renderStatusBar(graphics, grid, text("working"), false, mouseX, mouseY);
+        } else if (now < failureUntil) {
+            renderStatusBar(graphics, grid, failure(outcome.failure()), true, mouseX, mouseY);
         }
     }
 
@@ -488,7 +499,7 @@ public final class BundlePanelScreen {
     }
 
     private void renderEmptyBadge(GuiGraphicsExtractor graphics, Layout grid, Component label) {
-        String clipped = clip(label.getString(), grid.width() - 16);
+        String clipped = clipWithEllipsis(label.getString(), grid.width() - 16, false);
         int textW = minecraft.font.width(clipped);
         int pillW = textW + 10;
         int pillH = minecraft.font.lineHeight + 6;
@@ -500,15 +511,33 @@ public final class BundlePanelScreen {
         graphics.text(minecraft.font, clipped, px + 5, py + 3, 0xFFEAEAEA, true);
     }
 
-    private void renderStatusBar(GuiGraphicsExtractor graphics, Layout grid, Component message, boolean error) {
-        int barH = minecraft.font.lineHeight + 4;
+    private void renderStatusBar(GuiGraphicsExtractor graphics, Layout grid, Component message, boolean error, int mouseX, int mouseY) {
+        int maxTextWidth = Math.max(1, grid.width() - 6);
+        List<FormattedText> wrapped = minecraft.font.splitIgnoringLanguage(message, maxTextWidth);
+        if (wrapped.isEmpty()) return;
+        boolean truncated = wrapped.size() > STATUS_MAX_LINES;
+        int lineCount = Math.min(STATUS_MAX_LINES, wrapped.size());
+        int lineStep = minecraft.font.lineHeight + 1;
+        int barH = lineCount * minecraft.font.lineHeight + (lineCount - 1) + 4;
         int barY = grid.y() + grid.height() - barH;
         int bg = error ? 0xD83A1212 : 0xCC222222;
         int accent = error ? 0xFFE05A5A : 0xFF9A9A9A;
         int fg = error ? 0xFFFFD8D8 : 0xFFFFFFFF;
         graphics.fill(grid.x(), barY, grid.x() + grid.width(), grid.y() + grid.height(), bg);
         graphics.fill(grid.x(), barY, grid.x() + grid.width(), barY + 1, accent);
-        graphics.text(minecraft.font, clip(message.getString(), grid.width() - 6), grid.x() + 3, barY + 2, fg, true);
+        for (int i = 0; i < lineCount; i++) {
+            int y = barY + 2 + i * lineStep;
+            if (truncated && i == lineCount - 1) {
+                graphics.text(minecraft.font, clipWithEllipsis(wrapped.get(i).getString().stripTrailing(), maxTextWidth, true),
+                        grid.x() + 3, y, fg, true);
+            } else {
+                graphics.text(minecraft.font, Language.getInstance().getVisualOrder(wrapped.get(i)), grid.x() + 3, y, fg, true);
+            }
+        }
+        if (truncated && mouseX >= grid.x() && mouseX < grid.x() + grid.width()
+                && mouseY >= barY && mouseY < grid.y() + grid.height()) {
+            graphics.setTooltipForNextFrame(message, mouseX, mouseY);
+        }
     }
     private void slotBackground(GuiGraphicsExtractor graphics, int x, int y) {
         graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 7, 83, ROW_HEIGHT, ROW_HEIGHT, 256, 256);
@@ -526,7 +555,14 @@ public final class BundlePanelScreen {
         graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x + w - 4, y + 4, 172, 4, 4, h - 8, 4, 1, 256, 256);
     }
 
-    private String clip(String value, int width) { return minecraft.font.plainSubstrByWidth(value, Math.max(1, width)); }
+    private String clipWithEllipsis(String value, int width, boolean forceEllipsis) {
+        int limit = Math.max(1, width);
+        if (!forceEllipsis && minecraft.font.width(value) <= limit) return value;
+        String ellipsis = "…";
+        int ellipsisWidth = minecraft.font.width(ellipsis);
+        if (limit <= ellipsisWidth) return minecraft.font.plainSubstrByWidth(ellipsis, limit);
+        return minecraft.font.plainSubstrByWidth(value, limit - ellipsisWidth).stripTrailing() + ellipsis;
+    }
     private static Component text(String key, Object... args) { return Component.translatable("text.better_client.bundle_panel." + key, args); }
     private static Component failure(Failure failure) { return text("failure." + failure.name().toLowerCase(Locale.ROOT)); }
 }
