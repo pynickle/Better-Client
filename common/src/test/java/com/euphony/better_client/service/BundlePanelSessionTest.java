@@ -172,32 +172,167 @@ class BundlePanelSessionTest {
     }
 
     @Test
+    void rightClickHalfStackOfEvenAndOddFullStacksCompletesInOneTick() {
+        Menu evenMenu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 64))), empty(9)));
+        BundlePanelSession evenSession = new BundlePanelSession(evenMenu, View.MERGED, true);
+        evenSession.interact(evenSession.state().entries().getFirst().id(), -1, Gesture.RIGHT, false, false);
+        evenSession.tick();
+        assertFalse(evenSession.busy());
+        assertEquals(Failure.NONE, evenSession.outcome().failure());
+        assertEquals(new Stack(STONE, 32), evenMenu.read().cursor());
+        assertEquals(List.of(new Stack(STONE, 32)), evenMenu.slot(36).contents());
+        assertTrue(evenMenu.slot(9).stack().empty());
+        assertTrue(evenMenu.clicks <= 5, "Expected <= 5 clicks for even half-stack, got " + evenMenu.clicks);
+
+        Menu oddMenu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 63))), empty(9)));
+        BundlePanelSession oddSession = new BundlePanelSession(oddMenu, View.MERGED, true);
+        oddSession.interact(oddSession.state().entries().getFirst().id(), -1, Gesture.RIGHT, false, false);
+        oddSession.tick();
+        assertFalse(oddSession.busy());
+        assertEquals(Failure.NONE, oddSession.outcome().failure());
+        assertEquals(new Stack(STONE, 32), oddMenu.read().cursor());
+        assertEquals(List.of(new Stack(STONE, 31)), oddMenu.slot(36).contents());
+        assertTrue(oddMenu.slot(9).stack().empty());
+        assertTrue(oddMenu.clicks <= 6, "Expected <= 6 clicks for odd half-stack, got " + oddMenu.clicks);
+    }
+
+    @Test
+    void shiftLeftIntoPartiallyFilledMainSlotCompletesInOneTick() {
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 64))),
+                new Slot(9, Region.MAIN, 9, new Stack(STONE, 33), List.of(), 64, -1)));
+        BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
+        session.interact(session.state().entries().getFirst().id(), -1, Gesture.LEFT, false, true);
+        session.tick();
+        assertFalse(session.busy());
+        assertEquals(Failure.NONE, session.outcome().failure());
+        assertEquals(64, menu.slot(9).stack().count());
+        assertEquals(List.of(new Stack(STONE, 33)), menu.slot(36).contents());
+        assertTrue(menu.read().cursor().empty());
+        assertTrue(menu.clicks <= 3, "Expected <= 3 clicks to top up partial slot, got " + menu.clicks);
+    }
+
+    @Test
+    void wheelDepositSingleFromFullMainStackCompletesInOneTick() {
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of()),
+                new Slot(9, Region.MAIN, 9, new Stack(STONE, 64), List.of(), 64, -1), empty(10)));
+        BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
+        menu.replace(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 1))), Stack.EMPTY);
+        session.interact(session.state().entries().getFirst().id(), -1, Gesture.WHEEL_UP, false, true);
+        session.tick();
+        assertFalse(session.busy());
+        assertEquals(Failure.NONE, session.outcome().failure());
+        assertEquals(List.of(new Stack(STONE, 2)), menu.slot(36).contents());
+        assertEquals(63, menu.slot(9).stack().count());
+        assertTrue(menu.slot(10).stack().empty());
+        assertTrue(menu.read().cursor().empty());
+        assertTrue(menu.clicks <= 5, "Expected <= 5 clicks for single main deposit, got " + menu.clicks);
+    }
+
+    @Test
+    void wheelDepositStackIntoNearlyFullBagCompletesInOneTick() {
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 54))),
+                new Slot(9, Region.MAIN, 9, new Stack(STONE, 64), List.of(), 64, -1)));
+        BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
+        session.interact(session.state().entries().getFirst().id(), -1, Gesture.WHEEL_UP, true, true);
+        session.tick();
+        assertFalse(session.busy());
+        assertEquals(Failure.NONE, session.outcome().failure());
+        assertEquals(List.of(new Stack(STONE, 64)), menu.slot(36).contents());
+        assertEquals(54, menu.slot(9).stack().count());
+        assertTrue(menu.read().cursor().empty());
+        assertTrue(menu.clicks <= 3, "Expected <= 3 clicks to fill nearly full bag, got " + menu.clicks);
+    }
+
+    @Test
+    void rightClickCursorDepositSingleUsesTwoEmptySlotsInOneTickAndPacesWithOneSlot() {
+        Menu fastMenu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of()), empty(9), empty(10)));
+        fastMenu.cursor(new Stack(STONE, 64));
+        BundlePanelSession fastSession = new BundlePanelSession(fastMenu, View.MERGED, true);
+        fastSession.interact(null, -1, Gesture.RIGHT, false, false);
+        fastSession.tick();
+        assertFalse(fastSession.busy());
+        assertEquals(Failure.NONE, fastSession.outcome().failure());
+        assertEquals(new Stack(STONE, 63), fastMenu.read().cursor());
+        assertEquals(List.of(new Stack(STONE, 1)), fastMenu.slot(36).contents());
+        assertTrue(fastMenu.slot(9).stack().empty());
+        assertTrue(fastMenu.slot(10).stack().empty());
+        assertTrue(fastMenu.clicks <= 5, "Expected <= 5 clicks with two empty slots, got " + fastMenu.clicks);
+
+        Menu fallbackMenu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of()), empty(9)));
+        fallbackMenu.cursor(new Stack(STONE, 64));
+        BundlePanelSession fallbackSession = new BundlePanelSession(fallbackMenu, View.MERGED, true);
+        fallbackSession.interact(null, -1, Gesture.RIGHT, false, false);
+        fallbackSession.tick();
+        assertTrue(fallbackSession.busy(), "1-slot fallback for 64->1 must pace across ticks");
+        assertTrue(fallbackMenu.clicks <= 10, "Per-tick clicks must stay within burst cap, got " + fallbackMenu.clicks);
+        finish(fallbackSession);
+        assertEquals(Failure.NONE, fallbackSession.outcome().failure());
+        assertEquals(new Stack(STONE, 63), fallbackMenu.read().cursor());
+        assertEquals(List.of(new Stack(STONE, 1)), fallbackMenu.slot(36).contents());
+        assertTrue(fallbackMenu.slot(9).stack().empty());
+    }
+
+    @Test
+    void cancellationMidTwoSlotCursorDepositRecombinesBothTemporarySlotsOntoCursor() {
+        // 2 clicks (Shift+Wheel Down) + 6 clicks (odd half) = 8 clicks; the queued 2-slot deposit runs 2 clicks
+        // and pauses at the 10-click cap with slot 9 = 31, slot 10 = 1, cursor = empty.
+        Menu staged = new Menu(List.of(
+                bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 1))),
+                bag(37, Region.HOTBAR, 1, List.of(new Stack(STONE, 63))),
+                new Slot(11, Region.MAIN, 11, new Stack(STONE, 1), List.of(), 64, -1),
+                empty(9), empty(10)));
+        BundlePanelSession stagedSession = new BundlePanelSession(staged, View.GROUPED, true);
+        EntryId bag36Stone = stagedSession.state().entries().stream().filter(e -> e.bag() == 36).findFirst().orElseThrow().id();
+        EntryId bag37Stone = stagedSession.state().entries().stream().filter(e -> e.bag() == 37).findFirst().orElseThrow().id();
+        stagedSession.interact(bag36Stone, 36, Gesture.WHEEL_DOWN, false, true);
+        stagedSession.interact(bag37Stone, 37, Gesture.RIGHT, false, false);
+        stagedSession.interact(null, 36, Gesture.RIGHT, false, false);
+        stagedSession.tick();
+        assertTrue(stagedSession.busy());
+        assertTrue(staged.read().cursor().empty());
+        assertEquals(31, staged.slot(9).stack().count());
+        assertEquals(1, staged.slot(10).stack().count());
+
+        stagedSession.cancel();
+        assertFalse(stagedSession.busy());
+        assertEquals(new Stack(STONE, 32), staged.read().cursor());
+        assertTrue(staged.slot(9).stack().empty());
+        assertTrue(staged.slot(10).stack().empty());
+    }
+
+    @Test
     void unrelatedInventoryAndSelectionChangesDoNotInterruptTransfer() {
         Item dirt = new Item("dirt", "Dirt", 64, true, false);
-        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 11))), empty(9), empty(10)));
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of()), empty(9), empty(10)));
+        menu.cursor(new Stack(STONE, 25));
+        // Only slot 9 is empty after slot 10 holds dirt on tick 1; start with 1 empty slot so transfer spans >1 tick.
+        menu.replace(new Slot(10, Region.MAIN, 10, new Stack(dirt, 1), List.of(), 64, -1), menu.read().cursor());
         BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
-        session.interact(session.state().entries().getFirst().id(), -1, Gesture.RIGHT, false, false);
+        session.interact(null, -1, Gesture.RIGHT, false, false);
         session.tick();
+        assertTrue(session.busy());
         menu.replace(new Slot(10, Region.MAIN, 10, new Stack(dirt, 5), List.of(), 64, -1), menu.read().cursor());
         menu.select(36, 0);
         finish(session);
         assertEquals(Failure.NONE, session.outcome().failure());
-        assertEquals(new Stack(STONE, 6), menu.read().cursor());
+        assertEquals(new Stack(STONE, 24), menu.read().cursor());
         assertEquals(new Stack(dirt, 5), menu.slot(10).stack());
-        assertEquals(List.of(new Stack(STONE, 5)), menu.slot(36).contents());
+        assertEquals(List.of(new Stack(STONE, 1)), menu.slot(36).contents());
         assertTrue(menu.slot(9).stack().empty());
     }
 
     @Test
     void correctionsStopPendingClicksAndRetainOwnershipOfTransientItems() {
-        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 11))), empty(9)));
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of()), empty(9)));
+        menu.cursor(new Stack(STONE, 25));
         BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
-        session.interact(session.state().entries().getFirst().id(), -1, Gesture.RIGHT, false, false);
-        session.tick(); // Whole entry is on the cursor, before splitting.
+        session.interact(null, -1, Gesture.RIGHT, false, false);
+        session.tick(); // 10 items placed into temporary slot, 15 remain on cursor.
+        assertTrue(session.busy());
         menu.snapshot = new Snapshot(1, 1, true, menu.snapshot.cursor(), menu.snapshot.slots());
         finish(session);
         assertEquals(Failure.CHANGED, session.outcome().failure());
-        assertEquals(11, menu.read().cursor().count() + menu.read().slots().stream()
+        assertEquals(25, menu.read().cursor().count() + menu.read().slots().stream()
                 .mapToInt(s -> s.contents().stream().mapToInt(Stack::count).sum() + (s.bag() ? 0 : s.stack().count())).sum());
         assertTrue(menu.slot(9).stack().empty());
     }
@@ -407,28 +542,29 @@ class BundlePanelSessionTest {
 
     @Test
     void cancellationReleasesTheSingleTemporarySlotWithoutMovingUnrelatedSlots() {
-        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 11))), empty(9),
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of()), empty(9),
                 new Slot(10, Region.MAIN, 10, new Stack(STONE, 30), List.of(), 64, -1)));
+        menu.cursor(new Stack(STONE, 25));
         BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
-        session.interact(session.state().entries().getFirst().id(), -1, Gesture.RIGHT, false, false);
-        session.tick();
-        session.tick(); // One requested item has been placed into the temporary slot.
+        session.interact(null, -1, Gesture.RIGHT, false, false);
+        session.tick(); // Mid-split: 10 items placed into temporary slot, 15 on cursor.
+        assertTrue(session.busy());
         session.cancel();
         assertFalse(session.busy());
         assertTrue(menu.slot(9).stack().empty());
         assertEquals(new Stack(STONE, 30), menu.slot(10).stack());
-        assertEquals(11, menu.read().cursor().count() + menu.slot(36).contents().stream().mapToInt(Stack::count).sum());
+        assertEquals(25, menu.read().cursor().count() + menu.slot(36).contents().stream().mapToInt(Stack::count).sum());
     }
 
-    @ParameterizedTest
-    @CsvSource({"WHEEL_DOWN,0", "WHEEL_UP,11"})
-    void cancellationReturnsMainInventoryTransferItemsToTheirSourceWhenTheMenuIsStillValid(Gesture gesture, int mainCount) {
-        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 11))),
-                new Slot(9, Region.MAIN, 9, mainCount == 0 ? Stack.EMPTY : new Stack(STONE, mainCount), List.of(), 64, -1)));
+    @Test
+    void cancellationReturnsMainInventoryTransferItemsToTheirSourceWhenTheMenuIsStillValid() {
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 1))),
+                new Slot(9, Region.MAIN, 9, new Stack(STONE, 25), List.of(), 64, -1)));
         Snapshot initial = menu.read();
         BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
-        session.interact(session.state().entries().getFirst().id(), -1, gesture, false, true);
-        session.tick();
+        session.interact(session.state().entries().getFirst().id(), -1, Gesture.WHEEL_UP, false, true);
+        session.tick(); // No empty slot available, so 24->1 paces across ticks.
+        assertTrue(session.busy());
         session.cancel();
         assertEquals(initial, menu.read());
         assertFalse(session.busy());
@@ -438,18 +574,22 @@ class BundlePanelSessionTest {
     @Test
     void correctionReplacingTheSourceBagDoesNotReceiveTransientItems() {
         Item dirt = new Item("dirt", "Dirt", 64, true, false);
-        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 11))), empty(9)));
-        BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
-        session.interact(session.state().entries().getFirst().id(), -1, Gesture.RIGHT, false, false);
-        session.tick();
-        session.tick();
-        Slot replacement = bag(36, Region.HOTBAR, 0, List.of(new Stack(dirt, 5)));
-        menu.replace(replacement, menu.read().cursor());
-        finish(session);
-        assertEquals(replacement, menu.slot(36));
-        assertEquals(new Stack(STONE, 11), menu.read().cursor());
-        assertTrue(menu.slot(9).stack().empty());
-        assertEquals(Failure.CHANGED, session.outcome().failure());
+        Menu splitMenu = new Menu(List.of(
+                bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 5))),
+                bag(37, Region.HOTBAR, 1, List.of(new Stack(STONE, 50))),
+                empty(9)));
+        BundlePanelSession splitSession = new BundlePanelSession(splitMenu, View.MERGED, true);
+        // Right-click half of 55 = 28: takes 5 from bag 36 into temp 9, then needs 23 out of 50 from bag 37 (>10 clicks).
+        splitSession.interact(splitSession.state().entries().getFirst().id(), -1, Gesture.RIGHT, false, false);
+        splitSession.tick();
+        assertTrue(splitSession.busy());
+        Slot replacement = bag(37, Region.HOTBAR, 1, List.of(new Stack(dirt, 5)));
+        splitMenu.replace(replacement, splitMenu.read().cursor());
+        finish(splitSession);
+        assertEquals(replacement, splitMenu.slot(37));
+        assertEquals(new Stack(STONE, 55), splitMenu.read().cursor());
+        assertTrue(splitMenu.slot(9).stack().empty());
+        assertEquals(Failure.CHANGED, splitSession.outcome().failure());
     }
 
     @ParameterizedTest
@@ -472,7 +612,9 @@ class BundlePanelSessionTest {
         assertEquals(202, left);
         Layout panel = session.layout(new LayoutInput(427, 240, left, 37, 176, false, 0));
         assertEquals(Placement.LEFT, panel.placement());
-        assertEquals(48, panel.x());
+        assertEquals(49, panel.x());
+        assertEquals(149, panel.width());
+        assertEquals(4, left - (panel.x() + panel.width()));
         assertEquals(37, panel.y());
         assertEquals(166, panel.height());
         assertEquals(125, session.inventoryLeft(original, false));
@@ -486,6 +628,7 @@ class BundlePanelSessionTest {
 
     private static final class Menu implements MenuAdapter {
         private Snapshot snapshot;
+        private int clicks;
         Menu(List<Slot> slots) { snapshot = new Snapshot(1, 0, true, Stack.EMPTY, slots); }
         void cursor(Stack value) { snapshot = new Snapshot(snapshot.menu(), snapshot.revision(), snapshot.valid(), value, snapshot.slots()); }
         @Override public Snapshot read() { return snapshot; }
@@ -494,6 +637,7 @@ class BundlePanelSessionTest {
             replace(new Slot(s.id(), s.region(), s.position(), s.stack(), s.contents(), s.limit(), index), snapshot.cursor());
         }
         @Override public void click(int id, int button) {
+            clicks++;
             Slot s = slot(id);
             Stack cursor = snapshot.cursor();
             List<Stack> contents = new ArrayList<>(s.contents());

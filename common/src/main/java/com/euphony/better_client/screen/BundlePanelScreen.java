@@ -41,14 +41,19 @@ import static com.euphony.better_client.service.BundlePanelSession.*;
 /** Native inventory textures and virtual cells beside the survival inventory. */
 public final class BundlePanelScreen {
     private static final int ROW_HEIGHT = 18;
-    /** Side inset shared by the title, search field, grid, and footer so their edges line up. */
+    /** Side inset shared by the title, search field, grid, and scrollbar so their edges line up. */
     private static final int PADDING = 7;
+    private static final int SCROLLBAR_GAP = 3;
+    private static final int SCROLLBAR_WIDTH = 6;
+    private static final int MIN_THUMB_HEIGHT = 18;
+    private static final int CLOSE_SIZE = 11;
+    private static final int CLOSE_Y = 5;
+    private static final int SEARCH_Y = 18;
+    private static final int SEARCH_HEIGHT = 12;
+    private static final int GRID_TOP = 33;
+    private static final int BOTTOM_PADDING = 7;
     /** How far a vanilla-aligned count and its drop shadow reach past the bottom of its cell. */
     private static final int COUNT_OVERHANG = 2;
-    /** Vertical space reserved below the grid for the footer line and its padding. */
-    private static final int FOOTER_BAND = 14;
-    /** Vanilla's AbstractWidget.TEXT_MARGIN, kept so our button labels sit where vanilla's do. */
-    private static final int TEXT_MARGIN = 2;
     private static final Identifier INVENTORY = Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
     private static final Identifier BUTTON = Identifier.withDefaultNamespace("widget/button");
     private static final Identifier BUTTON_HOVER = Identifier.withDefaultNamespace("widget/button_highlighted");
@@ -60,6 +65,8 @@ public final class BundlePanelScreen {
     private Layout layout;
     private boolean replacement;
     private boolean shieldRelease;
+    private boolean draggingScrollbar;
+    private double scrollbarGrabOffset;
     private int offset;
     private int columns;
     private double wheel;
@@ -70,8 +77,11 @@ public final class BundlePanelScreen {
     public BundlePanelScreen(InventoryScreen screen) {
         this.screen = screen;
         session = new BundlePanelSession(new MinecraftBundlePanelMenu(screen), config.bundlePanelView, config.bundlePanelExpanded);
-        search = new EditBox(minecraft.font, 0, 0, 136, 16, text("search"));
-        search.setHint(text("search"));
+        search = new EditBox(minecraft.font, 0, 0, 129, 9, text("search"));
+        search.setBordered(false);
+        search.setTextColor(0xFFFFFFFF);
+        search.setInvertHighlightedTextColor(false);
+        search.setHint(text("search").copy().withColor(0xFFB8B8B8));
         search.setMaxLength(128);
         search.setResponder(value -> { session.search(value); rows = List.of(); offset = 0; });
         shown = session.state();
@@ -79,7 +89,7 @@ public final class BundlePanelScreen {
 
     public EditBox searchField() { return search; }
     public void tick() { session.inputHeld(anyInputHeld()); session.tick(); }
-    public void close() { focusSearch(false); session.cancel(); }
+    public void close() { focusSearch(false); draggingScrollbar = false; session.cancel(); }
 
     private boolean anyInputHeld() {
         if (SDLMouse.SDL_GetMouseState((FloatBuffer) null, (FloatBuffer) null) != 0) return true;
@@ -136,13 +146,15 @@ public final class BundlePanelScreen {
         layout = session.layout(new LayoutInput(screen.width, screen.height, left, geometry().better_client$topPos(),
                 geometry().better_client$imageWidth(), book().isVisible(), effectsWidth(left)));
         if (layout.placement() != Placement.SWITCH || book().isVisible()) replacement = false;
-        int nextColumns = Math.max(1, contentWidth() / ROW_HEIGHT);
+        int availableForGrid = Math.max(ROW_HEIGHT, layout.width() - PADDING * 2 - SCROLLBAR_GAP - SCROLLBAR_WIDTH);
+        int nextColumns = Math.max(1, availableForGrid / ROW_HEIGHT);
         if (columns != nextColumns) { columns = nextColumns; rows = List.of(); offset = 0; }
-        search.setX(layout.x() + PADDING);
-        search.setY(layout.y() + 20);
-        search.setWidth(contentWidth());
+        Layout searchBox = searchRect();
+        search.setX(searchBox.x() + 3);
+        search.setY(searchBox.y() + 2);
+        search.setWidth(Math.max(1, searchBox.width() - 6));
         search.visible = available() && shown.expanded() && (layout.placement() != Placement.SWITCH || replacement);
-        if (!search.visible) focusSearch(false);
+        if (!search.visible) { focusSearch(false); draggingScrollbar = false; }
     }
 
     public boolean replacesInventory() {
@@ -156,20 +168,21 @@ public final class BundlePanelScreen {
         graphics.nextStratum();
         if (!shown.expanded() || layout.placement() == Placement.SWITCH && !replacement) {
             Layout toggle = toggleButton();
-            button(graphics, toggle, Component.empty(), mouseX, mouseY);
+            button(graphics, toggle, mouseX, mouseY);
             graphics.item(new ItemStack(Items.BUNDLE), toggle.x() + 1, toggle.y() + 1);
             if (toggle.contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(text("open"), mouseX, mouseY);
             return;
         }
         inventoryFrame(graphics);
-        graphics.text(minecraft.font, text("title"), layout.x() + PADDING, layout.y() + 6, 0xFF404040, false);
-        button(graphics, collapseButton(), Component.literal("×"), mouseX, mouseY);
-        if (collapseButton().contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(text(replacement ? "back" : "collapse_hint"), mouseX, mouseY);
-        search.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+        graphics.text(minecraft.font, text("title"), contentX(), layout.y() + 6, 0xFF404040, false);
+        Layout close = collapseButton();
+        renderCloseButton(graphics, close, close.contains(mouseX, mouseY));
+        if (close.contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(text(replacement ? "back" : "collapse_hint"), mouseX, mouseY);
+        renderSearchBox(graphics, searchRect(), mouseX, mouseY, delta);
         Layout grid = grid();
         rows = session.cells(columns);
-        int visibleRows = Math.max(1, grid.height() / ROW_HEIGHT);
-        int rowCount = (rows.size() + columns - 1) / columns;
+        int visibleRows = visibleRows(grid);
+        int rowCount = rowCount();
         offset = Math.clamp(offset, 0, Math.max(0, rowCount - visibleRows));
         // A count matches vanilla's baseline, so its shadow can hang COUNT_OVERHANG below the cell.
         // Extend the scissor to keep the last visible row from clipping it.
@@ -186,19 +199,20 @@ public final class BundlePanelScreen {
             if (row != null && row.entry() != null) renderItem(graphics, row.entry(), x, y, mouseX, mouseY);
         }
         graphics.disableScissor();
-        // Centre the footer in the band between the grid and the panel's bottom edge.
-        int footer = grid.y() + grid.height()
-                + Math.max(0, (layout.y() + layout.height() - grid.y() - grid.height() - minecraft.font.lineHeight) / 2);
+        renderScrollbar(graphics, scrollbarTrack(grid), rowCount, visibleRows, mouseX, mouseY);
+        if (shown.entries().isEmpty()) {
+            renderEmptyBadge(graphics, grid, text(search.getValue().isEmpty() ? "empty" : "no_results"));
+        }
         Outcome outcome = session.outcome();
         if (outcome != lastOutcome) {
             lastOutcome = outcome;
             failureUntil = outcome.failure() == Failure.NONE ? 0 : System.nanoTime() + 4_000_000_000L;
         }
-        if (session.busy()) graphics.text(minecraft.font, text("working"), layout.x() + PADDING, footer, 0xFF404040, false);
-        else if (System.nanoTime() < failureUntil) graphics.text(minecraft.font,
-                clip(failure(outcome.failure()).getString(), contentWidth()), layout.x() + PADDING, footer, 0xFF8B2020, false);
-        else if (shown.entries().isEmpty()) graphics.text(minecraft.font, text(search.getValue().isEmpty() ? "empty" : "no_results"), layout.x() + PADDING, footer, 0xFF404040, false);
-        else if (rowCount > visibleRows) graphics.text(minecraft.font, text("scroll", offset + 1, rowCount), layout.x() + PADDING, footer, 0xFF404040, false);
+        if (session.busy()) {
+            renderStatusBar(graphics, grid, text("working"), false);
+        } else if (System.nanoTime() < failureUntil) {
+            renderStatusBar(graphics, grid, failure(outcome.failure()), true);
+        }
     }
 
     private void renderItem(GuiGraphicsExtractor graphics, Entry entry, int x, int y, int mx, int my) {
@@ -277,10 +291,19 @@ public final class BundlePanelScreen {
         if (collapseButton().contains(event.x(), event.y()) && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             session.cancel();
             replacement = false;
+            draggingScrollbar = false;
             session.expanded(false); config.bundlePanelExpanded = false; Config.save();
             focusSearch(false);
-        } else if (search.isMouseOver(event.x(), event.y())) {
-            focusSearch(true); search.mouseClicked(event, doubleClick);
+        } else if (searchRect().contains(event.x(), event.y())) {
+            focusSearch(true);
+            if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+                if (!search.getValue().isEmpty()) search.setValue("");
+            } else {
+                search.mouseClicked(event, doubleClick);
+            }
+        } else if (scrollbarTrack(grid()).contains(event.x(), event.y()) && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            focusSearch(false);
+            beginScrollbarDrag(event.y());
         } else {
             focusSearch(false);
             Gesture gesture = event.button() == InputConstants.MOUSE_BUTTON_LEFT ? Gesture.LEFT
@@ -299,20 +322,29 @@ public final class BundlePanelScreen {
     }
 
     public boolean mouseReleased(MouseButtonEvent event) {
-        boolean handled = shieldRelease || replacement || available() && layout != null
+        boolean handled = draggingScrollbar || shieldRelease || replacement || available() && layout != null
                 && layout.placement() != Placement.SWITCH && layout.contains(event.x(), event.y()) && shown.expanded();
+        draggingScrollbar = false;
         shieldRelease = false;
         return handled;
     }
-    public boolean mouseDragged(MouseButtonEvent event) { return shieldRelease || replacement; }
+
+    public boolean mouseDragged(MouseButtonEvent event) {
+        if (draggingScrollbar) {
+            updateScrollbarDrag(event.y());
+            return true;
+        }
+        return shieldRelease || replacement;
+    }
 
     public boolean mouseScrolled(double x, double y, double amount) {
         updateLayout();
         if (!available()) return false;
         if (!shown.expanded() || layout.placement() == Placement.SWITCH && !replacement) return toggleButton().contains(x, y);
         if (!replacement && !layout.contains(x, y)) return false;
-        if (!grid().contains(x, y)) return true;
-        if (!KeyUtils.hasShiftDown()) { offset -= (int) Math.signum(amount); wheel = 0; return true; }
+        Layout grid = grid();
+        if (!grid.contains(x, y) && !scrollbarTrack(grid).contains(x, y)) return true;
+        if (!KeyUtils.hasShiftDown() || !grid.contains(x, y)) { offset -= (int) Math.signum(amount); wheel = 0; return true; }
         if (wheel * amount < 0) wheel = 0;
         wheel += amount;
         Cell row = rowAt(x, y);
@@ -347,28 +379,136 @@ public final class BundlePanelScreen {
         Cell row = rows.get(index);
         return row.header() ? rows.get(r * columns) : row;
     }
-    private Layout grid() {
-        // Header holds the title and search field; the footer band holds one line plus its padding.
-        int header = 40;
-        int height = Math.max(ROW_HEIGHT, (layout.height() - header - FOOTER_BAND) / ROW_HEIGHT * ROW_HEIGHT);
-        // Left-aligned inside the same padded content width the search field uses, so the grid's
-        // outer columns line up with the field and the whole columns absorb the remainder.
-        return new Layout(layout.placement(), layout.x() + PADDING,
-                layout.y() + header, columns * ROW_HEIGHT, height);
+
+    private int contentWidth() { return columns * ROW_HEIGHT + SCROLLBAR_GAP + SCROLLBAR_WIDTH; }
+    private int contentX() { return layout.x() + Math.max(PADDING, (layout.width() - contentWidth()) / 2); }
+    private Layout searchRect() {
+        return new Layout(layout.placement(), contentX(), layout.y() + SEARCH_Y, contentWidth(), SEARCH_HEIGHT);
     }
-    /** Width shared by the search field and the width the grid's columns fill. */
-    private int contentWidth() { return Math.max(ROW_HEIGHT, layout.width() - PADDING * 2); }
+    private Layout grid() {
+        int height = Math.max(ROW_HEIGHT, (layout.height() - GRID_TOP - BOTTOM_PADDING) / ROW_HEIGHT * ROW_HEIGHT);
+        return new Layout(layout.placement(), contentX(), layout.y() + GRID_TOP, columns * ROW_HEIGHT, height);
+    }
+    private Layout scrollbarTrack(Layout grid) {
+        return new Layout(layout.placement(), grid.x() + grid.width() + SCROLLBAR_GAP, grid.y(), SCROLLBAR_WIDTH, grid.height());
+    }
+    private int visibleRows(Layout grid) { return Math.max(1, grid.height() / ROW_HEIGHT); }
+    private int rowCount() { return (rows.size() + columns - 1) / columns; }
+
+    private record ScrollbarMetrics(int innerX, int innerY, int innerW, int innerH, int maxOffset, int thumbH, int travel, int thumbY) {}
+
+    private ScrollbarMetrics scrollbarMetrics(Layout track, int rowCount, int visibleRows) {
+        int innerX = track.x() + 1;
+        int innerY = track.y() + 1;
+        int innerW = Math.max(1, track.width() - 2);
+        int innerH = Math.max(1, track.height() - 2);
+        int maxOffset = Math.max(0, rowCount - visibleRows);
+        int thumbH = thumbHeight(innerH, rowCount, visibleRows);
+        int travel = Math.max(1, innerH - thumbH);
+        int thumbY = maxOffset == 0 ? innerY : innerY + Math.round((float) offset * travel / maxOffset);
+        return new ScrollbarMetrics(innerX, innerY, innerW, innerH, maxOffset, thumbH, travel, thumbY);
+    }
+
+    private void beginScrollbarDrag(double mouseY) {
+        Layout grid = grid();
+        ScrollbarMetrics m = scrollbarMetrics(scrollbarTrack(grid), rowCount(), visibleRows(grid));
+        if (m.maxOffset() <= 0) return;
+        draggingScrollbar = true;
+        if (mouseY >= m.thumbY() && mouseY < m.thumbY() + m.thumbH()) {
+            scrollbarGrabOffset = mouseY - m.thumbY();
+        } else {
+            scrollbarGrabOffset = m.thumbH() / 2.0;
+            updateScrollbarDrag(mouseY);
+        }
+    }
+
+    private void updateScrollbarDrag(double mouseY) {
+        Layout grid = grid();
+        ScrollbarMetrics m = scrollbarMetrics(scrollbarTrack(grid), rowCount(), visibleRows(grid));
+        if (m.maxOffset() <= 0) { offset = 0; return; }
+        double clamped = Math.clamp(mouseY - scrollbarGrabOffset - m.innerY(), 0.0, m.travel());
+        offset = Math.clamp((int) Math.round(clamped * m.maxOffset() / m.travel()), 0, m.maxOffset());
+    }
+
+    private static int thumbHeight(int trackHeight, int rowCount, int visibleRows) {
+        if (rowCount <= visibleRows) return Math.min(MIN_THUMB_HEIGHT, trackHeight);
+        return Math.clamp(Math.round((float) trackHeight * visibleRows / rowCount), Math.min(MIN_THUMB_HEIGHT, trackHeight), trackHeight);
+    }
+
     private Layout toggleButton() { return new Layout(layout.placement(), geometry().better_client$leftPos() + geometry().better_client$imageWidth() - 23, geometry().better_client$topPos() + 5, 18, 18); }
-    private Layout collapseButton() { return new Layout(layout.placement(), layout.x() + layout.width() - PADDING - 14, layout.y() + 4, 14, 14); }
-    private void button(GuiGraphicsExtractor graphics, Layout rect, Component label, int mx, int my) {
+    private Layout collapseButton() { return new Layout(layout.placement(), contentX() + contentWidth() - CLOSE_SIZE, layout.y() + CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE); }
+
+    private void button(GuiGraphicsExtractor graphics, Layout rect, int mx, int my) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, rect.contains(mx, my) ? BUTTON_HOVER : BUTTON,
                 rect.x(), rect.y(), rect.width(), rect.height());
-        // Match AbstractWidget's label placement: the midpoint of the TEXT_MARGIN-inset inner area,
-        // then a one-pixel nudge down. The margins cancel for a centred label, but the nudge does
-        // not, so skipping it leaves the label sitting a pixel above the sprite's middle.
-        int centerX = (rect.x() + TEXT_MARGIN + rect.x() + rect.width() - TEXT_MARGIN) / 2;
-        int textTop = rect.y() + (rect.height() - minecraft.font.lineHeight) / 2 + 1;
-        graphics.centeredText(minecraft.font, label, centerX, textTop, 0xFFFFFFFF);
+    }
+
+    private void renderCloseButton(GuiGraphicsExtractor graphics, Layout rect, boolean hovered) {
+        int x = rect.x(), y = rect.y(), w = rect.width(), h = rect.height();
+        drawBevelBox(graphics, x, y, w, h,
+                hovered ? 0xFFD8D8D8 : 0xFFC6C6C6,
+                hovered ? 0xFFFFFFFF : 0xFFE2E2E2,
+                hovered ? 0xFF555555 : 0xFF8B8B8B);
+        int cross = hovered ? 0xFF202020 : 0xFF4F4F4F;
+        for (int i = 0; i < 5; i++) {
+            graphics.fill(x + 3 + i, y + 3 + i, x + 4 + i, y + 4 + i, cross);
+            graphics.fill(x + 7 - i, y + 3 + i, x + 8 - i, y + 4 + i, cross);
+        }
+    }
+
+    private void renderSearchBox(GuiGraphicsExtractor graphics, Layout rect, int mouseX, int mouseY, float delta) {
+        drawSunkenBox(graphics, rect, search.isFocused() ? 0xFF3E3E3E : 0xFF525252);
+        search.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+    }
+
+    private void renderScrollbar(GuiGraphicsExtractor graphics, Layout track, int rowCount, int visibleRows, int mouseX, int mouseY) {
+        drawSunkenBox(graphics, track, 0xFF8B8B8B);
+        ScrollbarMetrics m = scrollbarMetrics(track, rowCount, visibleRows);
+        boolean active = m.maxOffset() > 0;
+        boolean hovered = active && (draggingScrollbar
+                || mouseX >= m.innerX() && mouseX < m.innerX() + m.innerW()
+                && mouseY >= m.thumbY() && mouseY < m.thumbY() + m.thumbH());
+        drawBevelBox(graphics, m.innerX(), m.thumbY(), m.innerW(), m.thumbH(),
+                !active ? 0xFF7B7B7B : hovered ? 0xFFDCDCDC : 0xFFC6C6C6,
+                !active ? 0xFF888888 : 0xFFFFFFFF,
+                !active ? 0xFF666666 : 0xFF555555);
+    }
+
+    private void drawSunkenBox(GuiGraphicsExtractor graphics, Layout rect, int interiorColor) {
+        drawBevelBox(graphics, rect.x(), rect.y(), rect.width(), rect.height(), 0xFF8B8B8B, 0xFF373737, 0xFFFFFFFF);
+        graphics.fill(rect.x() + 1, rect.y() + 1, rect.x() + rect.width() - 1, rect.y() + rect.height() - 1, interiorColor);
+    }
+
+    private void drawBevelBox(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int fill, int topLeft, int bottomRight) {
+        graphics.fill(x, y, x + w, y + h, fill);
+        graphics.fill(x, y, x + w - 1, y + 1, topLeft);
+        graphics.fill(x, y, x + 1, y + h - 1, topLeft);
+        graphics.fill(x + 1, y + h - 1, x + w, y + h, bottomRight);
+        graphics.fill(x + w - 1, y + 1, x + w, y + h, bottomRight);
+    }
+
+    private void renderEmptyBadge(GuiGraphicsExtractor graphics, Layout grid, Component label) {
+        String clipped = clip(label.getString(), grid.width() - 16);
+        int textW = minecraft.font.width(clipped);
+        int pillW = textW + 10;
+        int pillH = minecraft.font.lineHeight + 6;
+        int px = grid.x() + (grid.width() - pillW) / 2;
+        int py = grid.y() + (grid.height() - pillH) / 2;
+        graphics.fill(px, py, px + pillW, py + pillH, 0xB8242424);
+        graphics.fill(px, py, px + pillW, py + 1, 0x60FFFFFF);
+        graphics.fill(px, py + pillH - 1, px + pillW, py + pillH, 0x80000000);
+        graphics.text(minecraft.font, clipped, px + 5, py + 3, 0xFFEAEAEA, true);
+    }
+
+    private void renderStatusBar(GuiGraphicsExtractor graphics, Layout grid, Component message, boolean error) {
+        int barH = minecraft.font.lineHeight + 4;
+        int barY = grid.y() + grid.height() - barH;
+        int bg = error ? 0xD83A1212 : 0xCC222222;
+        int accent = error ? 0xFFE05A5A : 0xFF9A9A9A;
+        int fg = error ? 0xFFFFD8D8 : 0xFFFFFFFF;
+        graphics.fill(grid.x(), barY, grid.x() + grid.width(), grid.y() + grid.height(), bg);
+        graphics.fill(grid.x(), barY, grid.x() + grid.width(), barY + 1, accent);
+        graphics.text(minecraft.font, clip(message.getString(), grid.width() - 6), grid.x() + 3, barY + 2, fg, true);
     }
     private void slotBackground(GuiGraphicsExtractor graphics, int x, int y) {
         graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 7, 83, ROW_HEIGHT, ROW_HEIGHT, 256, 256);
