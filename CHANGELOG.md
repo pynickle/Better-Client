@@ -1,3 +1,18 @@
+## [11.2.0](https://github.com/pynickle/Better-Client/compare/v11.1.0...v11.2.0) (2026-11-28)
+
+### ✨ Features
+
+* **bundle-panel:** align panel layout and speed up split transfers ([4a0596e](https://github.com/pynickle/Better-Client/commit/4a0596e4ca4a617ce5c97391101a1794364720ed))
+
+### 🐛 Bug Fixes
+
+* **bundle-panel:** delay busy indicator and wrap status bar with ellipsis ([d4f0000](https://github.com/pynickle/Better-Client/commit/d4f000080b3dce184c7f4eb8663c4da0770a561d))
+* **trading-hud:** keep player merchant screens open ([1a8f37e](https://github.com/pynickle/Better-Client/commit/1a8f37e8a4c67792535ec42f8f8694261c97237c))
+
+### 🔧 Miscellaneous Changes
+
+* **build:** bump Fabric, NeoForge, ModMenu, and Gradle ([c970ad8](https://github.com/pynickle/Better-Client/commit/c970ad8f59458d9c26ade4675f712ce0fa4a8e1a))
+
 ## [11.1.0](https://github.com/pynickle/Better-Client/compare/v11.0.2...v11.1.0) (2026-10-14)
 
 ### ✨ Features
