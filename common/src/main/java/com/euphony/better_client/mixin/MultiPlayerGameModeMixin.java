@@ -3,6 +3,7 @@ package com.euphony.better_client.mixin;
 import com.euphony.better_client.client.events.TradingHudEvent;
 import com.euphony.better_client.utils.data.MerchantInfo;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -24,7 +25,7 @@ public abstract class MultiPlayerGameModeMixin {
     // next merchant screen.
     @Inject(at = @At("RETURN"), method = "useItemOn")
     public void onUseMerchantBlock(
-            Player player,
+            LocalPlayer player,
             InteractionHand hand,
             BlockHitResult hitResult,
             CallbackInfoReturnable<InteractionResult> cir) {
