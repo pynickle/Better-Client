@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "com.euphony.better_client.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "minVersion": "0.8",
   "client": [
     "AbstractContainerScreenMixin",
@@ -16,10 +16,13 @@
     "ChatListenerMixin",
     "ChatScreenMixin",
     "ClientLevelMixin",
+    "ClientPacketListenerMixin",
+    "ClientboundBlockUpdatePacketMixin",
     "ClientSuggestionProviderMixin",
     "accessor.ChatComponentStateAccessor",
     "accessor.DelayedMessageDeletionAccessor",
     "CreateWorldScreenMixin",
+    "EntityMixin",
     "GameRendererMixin",
     "HudMixin",
     "AbstractContainerMenuMixin",
@@ -38,9 +41,6 @@
     "WorldOpenFlowsMixin"
   ],
   "mixins": [
-    "ClientboundBlockUpdatePacketMixin",
-    "ClientPacketListenerMixin",
-    "EntityMixin",
     "LevelStorageSourceMixin",
     "LevelSummaryMixin",
     "SuspiciousStewEffectsMixin"
