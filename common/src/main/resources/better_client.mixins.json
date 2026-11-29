@@ -36,7 +36,7 @@
     "PlayerMixin",
     "PlayerTabOverlayMixin",
     "PotionBarGuiMixin",
-    "TrailSpawnerRendererMixin",
+    "TrialSpawnerRendererMixin",
     "WorldListEntryMixin",
     "WorldOpenFlowsMixin"
   ],

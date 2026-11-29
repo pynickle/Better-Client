@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import static com.euphony.better_client.BetterClient.config;
 
 @Mixin(TrialSpawnerRenderer.class)
-public class TrailSpawnerRendererMixin {
+public class TrialSpawnerRendererMixin {
     @Shadow
     @Final
     private EntityRenderDispatcher entityRenderer;
