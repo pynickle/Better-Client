@@ -1,3 +1,11 @@
+## [11.2.1](https://github.com/pynickle/Better-Client/compare/v11.2.0...v11.2.1) (2026-11-29)
+
+### 🐛 Bug Fixes
+
+* **biome-title:** release the visit save latch after a write failure ([8b3194c](https://github.com/pynickle/Better-Client/commit/8b3194cff80631180032cecf7b5add9de4e8d4af))
+* **config:** keep a failed client.json load and open screens apart ([828e7ce](https://github.com/pynickle/Better-Client/commit/828e7cea7c8ce47d6decfd82bfb6df37837a7527))
+* **metadata:** declare the mod client-only on Java 25 ([b2ea0f6](https://github.com/pynickle/Better-Client/commit/b2ea0f69bffa9b2a82063ece1e0154eddd230e9f))
+
 ## [11.2.0](https://github.com/pynickle/Better-Client/compare/v11.1.0...v11.2.0) (2026-11-28)
 
 ### ✨ Features
