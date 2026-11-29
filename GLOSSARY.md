@@ -50,3 +50,9 @@ _Avoid_: Alignment, right alignment, anchor
 **Enchantment caption**:
 The enchantment names of one offer's result, shown with that offer.
 _Avoid_: Enchantment text, label
+
+## Biome title
+
+**Biome visit**:
+The biomes already entered in one world, so each biome's title is shown only the first time.
+_Avoid_: Visit log, exploration data, biome save

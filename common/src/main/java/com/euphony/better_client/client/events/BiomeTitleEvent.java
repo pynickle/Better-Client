@@ -101,6 +101,14 @@ public class BiomeTitleEvent {
                     Files.writeString(BIOME_VISITS_PATH, JsonUtils.GSON.toJson(snapshot), StandardCharsets.UTF_8);
                 } catch (IOException e) {
                     LOGGER.error("Couldn't save biome visits: ", e);
+                    synchronized (BIOME_VISIT_LOCK) {
+                        // A visit that arrived during this write still needs the worker.
+                        // Leaving the latch set would skip every later save this session.
+                        if (biomeVisitSaveDirty) {
+                            continue;
+                        }
+                        biomeVisitSaveScheduled = false;
+                    }
                     return;
                 }
             }
