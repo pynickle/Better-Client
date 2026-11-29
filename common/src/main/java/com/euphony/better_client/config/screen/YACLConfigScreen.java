@@ -11,6 +11,8 @@ import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
 public class YACLConfigScreen extends Screen {
+    public static final String CLIENT_CATEGORY = "client";
+
     private final Screen parent;
 
     @Nullable

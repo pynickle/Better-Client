@@ -56,3 +56,9 @@ _Avoid_: Enchantment text, label
 **Biome visit**:
 The biomes already entered in one world, so each biome's title is shown only the first time.
 _Avoid_: Visit log, exploration data, biome save
+
+## Auto-adapt
+
+**Auto-adapt**:
+A feature's choice of automatic, on, or off. Automatic means the feature yields when a conflicting mod is present.
+_Avoid_: Auto detect, compatibility mode

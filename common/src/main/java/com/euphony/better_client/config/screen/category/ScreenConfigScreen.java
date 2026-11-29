@@ -19,7 +19,7 @@ import java.util.List;
 
 import static com.euphony.better_client.BetterClient.config;
 import static com.euphony.better_client.config.Config.DEFAULTS;
-import static com.euphony.better_client.config.YACLConfig.CLIENT_CATEGORY;
+import static com.euphony.better_client.config.screen.YACLConfigScreen.CLIENT_CATEGORY;
 
 public class ScreenConfigScreen {
     private static final String BETTER_PING_DISPLAY_GROUP = "better_ping_display";

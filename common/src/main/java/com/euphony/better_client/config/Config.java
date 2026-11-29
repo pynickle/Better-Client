@@ -9,24 +9,20 @@ import com.euphony.better_client.config.option.TradingHudPos;
 import com.euphony.better_client.platform.Platform;
 import com.euphony.better_client.service.HistoryBoundary;
 import com.euphony.better_client.service.BundlePanelSession;
-import com.euphony.better_client.utils.Utils;
 import com.euphony.better_client.utils.enums.DurabilityTooltipStyle;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ConfirmLinkScreen;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
-import java.net.URI;
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import static com.euphony.better_client.BetterClient.LOGGER;
 import static com.euphony.better_client.BetterClient.config;
@@ -47,6 +43,25 @@ public class Config {
             .create();
     private static final Path BASE_PATH = Platform.getConfigFolder().resolve(BetterClient.MOD_ID);
     private static final Path PATH = BASE_PATH.resolve("client.json");
+    private static final Path TEMP_PATH = BASE_PATH.resolve("client.json.tmp");
+    private static final boolean DURABILITY_TOOLTIP_MOD_LOADED;
+    private static final boolean EXPERIMENTAL_WARNING_MOD_LOADED;
+    private static final boolean JADE_LOADED;
+    private static final boolean BETTER_MOUNT_HUD_LOADED;
+    private static final boolean LEAVE_MY_BARS_ALONE_LOADED;
+    private static final boolean TRAVELERS_TITLES_LOADED;
+
+    static {
+        Set<String> loadedModIds = Set.copyOf(Platform.getModIds());
+        DURABILITY_TOOLTIP_MOD_LOADED = containsAny(
+                loadedModIds, "durabilitytooltip", "rmes-durability-tooltips", "durabilityviewer");
+        EXPERIMENTAL_WARNING_MOD_LOADED = containsAny(
+                loadedModIds, "hideexperimentalwarning", "yeetusexperimentus", "experimentalist");
+        JADE_LOADED = loadedModIds.contains("jade");
+        BETTER_MOUNT_HUD_LOADED = loadedModIds.contains("bettermounthud");
+        LEAVE_MY_BARS_ALONE_LOADED = loadedModIds.contains("leavemybarsalone");
+        TRAVELERS_TITLES_LOADED = loadedModIds.contains("travelerstitles");
+    }
 
     public static Config DEFAULTS = new Config();
 
@@ -203,17 +218,8 @@ public class Config {
     }
 
     public static Config create() {
-        boolean accessibleInGame = false;
-        if (Platform.isFabric()) {
-            accessibleInGame = Platform.isModLoaded("modmenu")
-                    || (Platform.isModLoaded("catalogue") && Platform.isModLoaded("menulogue"));
-        } else if (Platform.isNeoForge()) {
-            accessibleInGame = true;
-        }
-        config = accessibleInGame && Platform.isModLoaded("yet_another_config_lib_v3") ? new YACLConfig() : new Config();
-
+        config = new Config();
         load();
-
         return config;
     }
 
@@ -228,19 +234,26 @@ public class Config {
         }
         if (Files.notExists(PATH)) {
             save();
-        } else
-            try {
-                config = GSON.fromJson(Files.readString(PATH), config.getClass());
-                config.normalizeAutoAdaptOptions();
-                config.chatMaxMessages = clampChatMaxMessages(config.chatMaxMessages);
-                String migratedTemplate = HistoryBoundary.migrateTemplate(config.chatHistorySeparatorTemplate);
-                if (!Objects.equals(migratedTemplate, config.chatHistorySeparatorTemplate)) {
-                    config.chatHistorySeparatorTemplate = migratedTemplate;
-                    save();
-                }
-            } catch (Exception e) {
-                LOGGER.error("Couldn't load config file: ", e);
+            return;
+        }
+        try {
+            Config loaded = GSON.fromJson(Files.readString(PATH), Config.class);
+            if (loaded == null) {
+                throw new IllegalStateException("Config document is null");
             }
+            loaded.normalizeAutoAdaptOptions();
+            loaded.chatMaxMessages = clampChatMaxMessages(loaded.chatMaxMessages);
+            String migratedTemplate = HistoryBoundary.migrateTemplate(loaded.chatHistorySeparatorTemplate);
+            if (!Objects.equals(migratedTemplate, loaded.chatHistorySeparatorTemplate)) {
+                loaded.chatHistorySeparatorTemplate = migratedTemplate;
+                config = loaded;
+                save();
+                return;
+            }
+            config = loaded;
+        } catch (Exception e) {
+            LOGGER.error("Couldn't load config file: ", e);
+        }
     }
 
     public static int clampChatMaxMessages(int chatMaxMessages) {
@@ -257,51 +270,58 @@ public class Config {
     }
 
     public boolean isDurabilityTooltipEnabled() {
-        return enableDurabilityTooltip.resolve(
-                !Utils.isAnyModLoaded("durabilitytooltip", "rmes-durability-tooltips", "durabilityviewer"));
+        return enableDurabilityTooltip.resolve(!DURABILITY_TOOLTIP_MOD_LOADED);
     }
 
     public boolean isNoExperimentalWarningEnabled() {
-        return enableNoExperimentalWarning.resolve(
-                !Utils.isAnyModLoaded("hideexperimentalwarning", "yeetusexperimentus", "experimentalist"));
+        return enableNoExperimentalWarning.resolve(!EXPERIMENTAL_WARNING_MOD_LOADED);
     }
 
     public int getPotionBarYOffset() {
-        return autoAdaptPotionBarYOffset && Utils.isAnyModLoaded("jade") ? 23 : potionBarYOffset;
+        return autoAdaptPotionBarYOffset && JADE_LOADED ? 23 : potionBarYOffset;
     }
 
     public boolean isFoodBarWhileMountedEnabled() {
-        return enableFoodBarWhileMounted.resolve(!Utils.isAnyModLoaded("bettermounthud", "leavemybarsalone"));
+        return enableFoodBarWhileMounted.resolve(!isMountedFoodBarModLoaded());
+    }
+
+    public boolean isMountedFoodBarModLoaded() {
+        return BETTER_MOUNT_HUD_LOADED || LEAVE_MY_BARS_ALONE_LOADED;
     }
 
     public boolean isExperienceBarWhileMountedEnabled() {
-        return enableExperienceBarWhileMounted.resolve(!Utils.isAnyModLoaded("leavemybarsalone"));
+        return enableExperienceBarWhileMounted.resolve(!LEAVE_MY_BARS_ALONE_LOADED);
     }
 
     public boolean isBiomeTitleEnabled() {
-        return enableBiomeTitle.resolve(!Utils.isAnyModLoaded("travelerstitles"));
+        return enableBiomeTitle.resolve(!TRAVELERS_TITLES_LOADED);
     }
 
     public static void save() {
         try {
-            Files.write(PATH, Collections.singleton(GSON.toJson(config)));
+            Files.writeString(TEMP_PATH, GSON.toJson(config) + System.lineSeparator());
+            replaceConfigFile();
         } catch (Exception e) {
             LOGGER.error("Couldn't save config file: ", e);
         }
     }
 
-    public Screen makeScreen(Screen parent) {
-        Minecraft mc = Minecraft.getInstance();
-        String link = "https://modrinth.com/mod/yacl";
-
-        return new ConfirmScreen(
-                clicked -> {
-                    if (clicked) ConfirmLinkScreen.confirmLinkNow(parent, URI.create(link));
-                    else mc.gui.setScreen(parent);
-                },
-                Component.translatable("text.better_client.help.missing"),
-                Component.translatable("text.better_client.desc.help.missing"),
-                Component.translatable("gui.continue"),
-                Component.translatable("gui.back"));
+    private static void replaceConfigFile() throws IOException {
+        try {
+            Files.move(TEMP_PATH, PATH, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            // A same-directory move still replaces the previous file only when the new file is complete.
+            Files.move(TEMP_PATH, PATH, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
+
+    private static boolean containsAny(Set<String> loadedModIds, String... modIds) {
+        for (String modId : modIds) {
+            if (loadedModIds.contains(modId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
 }

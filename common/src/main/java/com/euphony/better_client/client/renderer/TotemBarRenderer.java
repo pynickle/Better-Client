@@ -99,8 +99,7 @@ public class TotemBarRenderer {
                 int extraRows = (int) Math.ceil(hearts / 10.0) - 1;
                 offset += extraRows * spacing;
                 // Mounted food bars add a right-side row when supplied here or by compatible mods.
-                if (config.isFoodBarWhileMountedEnabled()
-                        || Utils.isAnyModLoaded("bettermounthud", "leavemybarsalone")) {
+                if (config.isFoodBarWhileMountedEnabled() || config.isMountedFoodBarModLoaded()) {
                     offset += spacing;
                 }
             }
