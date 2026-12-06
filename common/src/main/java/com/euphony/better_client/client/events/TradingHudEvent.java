@@ -214,6 +214,11 @@ public class TradingHudEvent {
         isWindowOpen = windowOpen;
     }
 
+    public static void reset() {
+        resetPendingInteractions();
+        clearMerchantInfo();
+    }
+
     private static void resetPendingInteractions() {
         pendingInteractions.clear();
         hudContainerId = OptionalInt.empty();

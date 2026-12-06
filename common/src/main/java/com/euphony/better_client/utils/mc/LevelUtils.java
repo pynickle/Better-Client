@@ -76,7 +76,7 @@ public class LevelUtils {
             return "unknown";
         }
 
-        String dimension = level.dimension().registry().toString();
+        String dimension = level.dimension().identifier().toString();
         return getCurrentSessionKey(client, level) + "_" + dimension;
     }
 }

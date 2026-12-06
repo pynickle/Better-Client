@@ -1,8 +1,12 @@
 package com.euphony.better_client.mixin;
 
+import com.euphony.better_client.client.events.BiomeTitleEvent;
 import com.euphony.better_client.client.events.ClickThroughEvent;
+import com.euphony.better_client.client.events.TradingHudEvent;
+import com.euphony.better_client.client.renderer.PotionBarRenderer;
 import com.euphony.better_client.service.ChatHistoryManager;
 import com.euphony.better_client.service.NewItemMarker;
+import com.euphony.better_client.service.TimerHandler;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -54,7 +58,7 @@ public abstract class MinecraftMixin {
                     target =
                             "Lnet/minecraft/client/gui/Gui;setPauseScreen(ZZ)V",
                     ordinal = 0))
-    private void onPauseGame(boolean suppressPauseMenuIfWeReallyArePausing, CallbackInfo ci) {
+    private void better_client$onPauseGame(boolean suppressPauseMenuIfWeReallyArePausing, CallbackInfo ci) {
         if (config.enableMusicPause) {
             if (config.pauseUiSound) {
                 this.soundManager.pauseAllExcept();
@@ -69,6 +73,9 @@ public abstract class MinecraftMixin {
         ChatHistoryManager.saveCurrentSession();
         if (level == null) {
             NewItemMarker.clearAll();
+            BiomeTitleEvent.reset();
+            TradingHudEvent.reset();
+            PotionBarRenderer.reset();
         }
     }
 
@@ -77,6 +84,10 @@ public abstract class MinecraftMixin {
             Screen screen, boolean keepResourcePacks, boolean stopSound, CallbackInfo ci) {
         ChatHistoryManager.handleDisconnect();
         NewItemMarker.clearAll();
+        BiomeTitleEvent.reset();
+        TimerHandler.clearAll();
+        TradingHudEvent.reset();
+        PotionBarRenderer.reset();
     }
 
     @Inject(method = "startUseItem", at = @At("HEAD"))
@@ -89,7 +100,7 @@ public abstract class MinecraftMixin {
     @ModifyExpressionValue(
             method = "shouldEntityAppearGlowing",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isCurrentlyGlowing()Z"))
-    private boolean seenByEyeOfTheForestThenGlow(boolean original, Entity entity) {
+    private boolean better_client$seenByEyeOfTheForestThenGlow(boolean original, Entity entity) {
         return config.enableGlowingEnderEye ? entity.getType() == EntityTypes.EYE_OF_ENDER || original : original;
     }
 }

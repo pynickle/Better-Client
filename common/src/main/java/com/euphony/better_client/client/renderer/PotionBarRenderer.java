@@ -142,6 +142,12 @@ public class PotionBarRenderer {
         return config.enablePotionBar && !config.showVanillaEffectHud;
     }
 
+    public static void reset() {
+        better_client$maxDurations.clear();
+        better_client$lastLevel = null;
+        better_client$lastPlayerId = null;
+    }
+
     private static void better_client$resetStateWhenContextChanges(Minecraft minecraft, LocalPlayer player) {
         UUID playerId = player.getUUID();
         if (minecraft.level != better_client$lastLevel || !playerId.equals(better_client$lastPlayerId)) {

@@ -142,19 +142,27 @@ public class BiomeTitleEvent {
         }
 
         String worldId = LevelUtils.getCurrentWorldKey(level);
+        String legacyWorldId = LevelUtils.getCurrentSessionKey(level) + "_minecraft:dimension";
         synchronized (BIOME_VISIT_LOCK) {
             currentWorldId = worldId;
-            if (persistedBiomeVisits.has(worldId) && persistedBiomeVisits.get(worldId).isJsonArray()) {
-                JsonArray biomes = persistedBiomeVisits.getAsJsonArray(worldId);
-                for (JsonElement elem : biomes) {
-                    if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isString()) {
-                        continue;
-                    }
-                    Identifier biomeLoc = Identifier.tryParse(elem.getAsString());
-                    if (biomeLoc != null) {
-                        ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, biomeLoc);
-                        VISITED_BIOMES.add(biomeKey);
-                    }
+            loadVisitedBiomesFromKey(worldId);
+            if (!legacyWorldId.equals(worldId)) {
+                loadVisitedBiomesFromKey(legacyWorldId);
+            }
+        }
+    }
+
+    private static void loadVisitedBiomesFromKey(String key) {
+        if (persistedBiomeVisits.has(key) && persistedBiomeVisits.get(key).isJsonArray()) {
+            JsonArray biomes = persistedBiomeVisits.getAsJsonArray(key);
+            for (JsonElement elem : biomes) {
+                if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isString()) {
+                    continue;
+                }
+                Identifier biomeLoc = Identifier.tryParse(elem.getAsString());
+                if (biomeLoc != null) {
+                    ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, biomeLoc);
+                    VISITED_BIOMES.add(biomeKey);
                 }
             }
         }
@@ -204,8 +212,35 @@ public class BiomeTitleEvent {
      * Reset state on level load.
      */
     public static void clientLevelLoad(ClientLevel level) {
+        resetDisplayState();
         complete = true;
         loadBiomeVisits(level);
+    }
+
+    /**
+     * Clears transient display and world references when disconnecting or unloading a level.
+     */
+    public static void reset() {
+        resetDisplayState();
+        complete = false;
+        synchronized (VISITED_BIOMES) {
+            VISITED_BIOMES.clear();
+        }
+        synchronized (BIOME_VISIT_LOCK) {
+            currentWorldId = "";
+        }
+    }
+
+    private static void resetDisplayState() {
+        previousBiome = null;
+        displayBiome = null;
+        cachedBiomeKey = null;
+        cachedBiomeName = null;
+        displayTime = 0;
+        alpha = 0;
+        cooldownTime = 0;
+        fadeTimer = 0;
+        fadingIn = false;
     }
 
 
