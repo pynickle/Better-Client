@@ -90,20 +90,23 @@ public final class TradingHudLayout {
         if (textWidth.applyAsInt(ELLIPSIS) > maxWidth) {
             return "";
         }
-        int accepted = 0;
-        for (int end = 1; end <= text.length(); end++) {
+        int low = 0;
+        int high = text.length();
+        while (low < high) {
+            int mid = (low + high + 1) >>> 1;
             String candidate = ellipsisOnTheLeft
-                    ? ELLIPSIS + text.substring(0, end)
-                    : text.substring(0, end) + ELLIPSIS;
-            if (textWidth.applyAsInt(candidate) > maxWidth) {
-                break;
+                    ? ELLIPSIS + text.substring(0, mid)
+                    : text.substring(0, mid) + ELLIPSIS;
+            if (textWidth.applyAsInt(candidate) <= maxWidth) {
+                low = mid;
+            } else {
+                high = mid - 1;
             }
-            accepted = end;
         }
-        if (accepted == 0) {
+        if (low == 0) {
             return ELLIPSIS;
         }
-        return ellipsisOnTheLeft ? ELLIPSIS + text.substring(0, accepted) : text.substring(0, accepted) + ELLIPSIS;
+        return ellipsisOnTheLeft ? ELLIPSIS + text.substring(0, low) : text.substring(0, low) + ELLIPSIS;
     }
 
     public record Request(

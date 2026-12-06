@@ -1,5 +1,6 @@
 package com.euphony.better_client.client.events;
 
+import com.euphony.better_client.platform.Platform;
 import com.euphony.better_client.utils.data.MerchantInfo;
 import com.euphony.better_client.utils.mc.TradingUtils;
 import net.minecraft.client.Minecraft;
@@ -31,6 +32,13 @@ import static com.euphony.better_client.BetterClient.config;
 public class TradingHudEvent {
     private static final int REQUEST_COOLDOWN_TICKS = 5;
     private static final long REQUEST_TIMEOUT_MS = 3000;
+    private static final boolean EASY_VILLAGERS_LOADED = Platform.isModLoaded("easy_villagers");
+    private static final ClassValue<EasyVillagersReflect> EASY_VILLAGERS_METHODS = new ClassValue<>() {
+        @Override
+        protected EasyVillagersReflect computeValue(Class<?> type) {
+            return EasyVillagersReflect.resolve(type);
+        }
+    };
     private static boolean isWindowOpen = false;
     private static final Deque<PendingInteraction> pendingInteractions = new ArrayDeque<>();
     private static OptionalInt hudContainerId = OptionalInt.empty();
@@ -217,16 +225,17 @@ public class TradingHudEvent {
      * The auto trader exposes the same method but opens its own menu, so it is not a merchant screen.
      */
     private static boolean easyVillagersTraderOpens(BlockEntity blockEntity, LocalPlayer player, InteractionHand hand) {
-        if (blockEntity == null || blockEntity.getClass().getName().contains("AutoTrader")) {
+        if (!EASY_VILLAGERS_LOADED || blockEntity == null) {
             return false;
         }
-        if (!hasPublicMethod(blockEntity.getClass(), "openTradingGUI", Player.class)) {
+        EasyVillagersReflect reflect = EASY_VILLAGERS_METHODS.get(blockEntity.getClass());
+        if (reflect == null) {
             return false;
         }
 
         try {
-            boolean hasVillager = callBoolean(blockEntity, "hasVillager");
-            boolean hasWorkstation = callBoolean(blockEntity, "hasWorkstation");
+            boolean hasVillager = Boolean.TRUE.equals(reflect.hasVillager.invoke(blockEntity));
+            boolean hasWorkstation = Boolean.TRUE.equals(reflect.hasWorkstation.invoke(blockEntity));
             if (player.isShiftKeyDown() && (hasVillager || hasWorkstation)) {
                 return false;
             }
@@ -237,11 +246,12 @@ public class TradingHudEvent {
             }
             if (!hasWorkstation
                     && held.getItem() instanceof BlockItem blockItem
-                    && callBoolean(blockEntity, "isValidBlock", new Class<?>[]{Block.class}, new Object[]{blockItem.getBlock()})) {
+                    && reflect.isValidBlock != null
+                    && Boolean.TRUE.equals(reflect.isValidBlock.invoke(blockEntity, blockItem.getBlock()))) {
                 return false;
             }
 
-            Object villager = call(blockEntity, "getVillagerEntity");
+            Object villager = reflect.getVillagerEntity.invoke(blockEntity);
             if (!(villager instanceof Villager trader) || trader.isBaby() || trader.isTrading() || trader.isSleeping()) {
                 return false;
             }
@@ -260,32 +270,27 @@ public class TradingHudEvent {
                 && itemId.getPath().contains("villager");
     }
 
-    private static boolean hasPublicMethod(Class<?> type, String name, Class<?>... parameterTypes) {
-        try {
-            type.getMethod(name, parameterTypes);
-            return true;
-        } catch (NoSuchMethodException exception) {
-            return false;
+    private record EasyVillagersReflect(
+            Method hasVillager, Method hasWorkstation, Method getVillagerEntity, Method isValidBlock) {
+        private static EasyVillagersReflect resolve(Class<?> type) {
+            if (type.getName().contains("AutoTrader")) {
+                return null;
+            }
+            try {
+                type.getMethod("openTradingGUI", Player.class);
+                Method hasVillager = type.getMethod("hasVillager");
+                Method hasWorkstation = type.getMethod("hasWorkstation");
+                Method getVillagerEntity = type.getMethod("getVillagerEntity");
+                Method isValidBlock = null;
+                try {
+                    isValidBlock = type.getMethod("isValidBlock", Block.class);
+                } catch (NoSuchMethodException ignored) {
+                }
+                return new EasyVillagersReflect(hasVillager, hasWorkstation, getVillagerEntity, isValidBlock);
+            } catch (NoSuchMethodException exception) {
+                return null;
+            }
         }
-    }
-
-    private static boolean callBoolean(Object target, String name) throws ReflectiveOperationException {
-        return callBoolean(target, name, new Class<?>[0], new Object[0]);
-    }
-
-    private static boolean callBoolean(Object target, String name, Class<?>[] parameterTypes, Object[] args)
-            throws ReflectiveOperationException {
-        return Boolean.TRUE.equals(call(target, name, parameterTypes, args));
-    }
-
-    private static Object call(Object target, String name) throws ReflectiveOperationException {
-        return call(target, name, new Class<?>[0], new Object[0]);
-    }
-
-    private static Object call(Object target, String name, Class<?>[] parameterTypes, Object[] args)
-            throws ReflectiveOperationException {
-        Method method = target.getClass().getMethod(name, parameterTypes);
-        return method.invoke(target, args);
     }
 
     private record PendingInteraction(boolean hudRequest, long sentAtMs) {}

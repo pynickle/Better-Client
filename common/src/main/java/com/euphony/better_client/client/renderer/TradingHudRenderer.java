@@ -26,7 +26,7 @@ public class TradingHudRenderer {
             Identifier.withDefaultNamespace("container/villager/trade_arrow_out_of_stock");
     private static final Identifier TRADE_ARROW_SPRITE =
             Identifier.withDefaultNamespace("container/villager/trade_arrow");
-    private static final Identifier DISCOUNT_STRIKETHRUOGH_SPRITE =
+    private static final Identifier DISCOUNT_STRIKETHROUGH_SPRITE =
             Identifier.withDefaultNamespace("container/villager/discount_strikethrough");
 
     public static void renderHud(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
@@ -34,7 +34,7 @@ public class TradingHudRenderer {
 
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
-        if (player == null) return;
+        if (player == null || minecraft.gui.hud.isHidden()) return;
         if (!config.enableTradingHudWhileSneaking && player.isShiftKeyDown()) return;
 
         Font font = minecraft.font;
@@ -100,7 +100,7 @@ public class TradingHudRenderer {
         } else {
             guiGraphics.itemDecorations(font, baseCost, x, y, baseCost.getCount() == 1 ? "1" : null);
             guiGraphics.itemDecorations(font, realCost, x + 14, y, realCost.getCount() == 1 ? "1" : null);
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, DISCOUNT_STRIKETHRUOGH_SPRITE, x + 7, y + 12, 9, 2);
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, DISCOUNT_STRIKETHROUGH_SPRITE, x + 7, y + 12, 9, 2);
         }
     }
 }
