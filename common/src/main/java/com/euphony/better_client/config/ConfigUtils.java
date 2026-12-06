@@ -20,8 +20,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -37,6 +35,7 @@ public class ConfigUtils {
     public static final int IMG_WIDTH = 1920;
     public static final int IMG_HEIGHT = 991;
 
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
     private static final Map<Identifier, int[]> IMAGE_DIMENSIONS_CACHE = new HashMap<>();
 
     public static final ValueFormatter<TradingHudPos> TRADING_HUD_POS_VALUE_FORMATTER =
@@ -124,26 +123,47 @@ public class ConfigUtils {
     }
 
     public static int[] getImageDimensions(Identifier location) {
-        if (IMAGE_DIMENSIONS_CACHE.containsKey(location)) {
-            return IMAGE_DIMENSIONS_CACHE.get(location);
+        int[] cached = IMAGE_DIMENSIONS_CACHE.get(location);
+        if (cached != null) {
+            return cached;
         }
 
         Minecraft mc = Minecraft.getInstance();
-
         Optional<Resource> resource = mc.getResourceManager().getResource(location);
         if (resource.isPresent()) {
             try (InputStream inputStream = resource.get().open()) {
-                BufferedImage image = ImageIO.read(inputStream);
-                if (image != null) {
-                    int[] dimensions = new int[]{image.getWidth(), image.getHeight()};
+                int[] dimensions = readPngDimensions(inputStream);
+                if (dimensions != null) {
                     IMAGE_DIMENSIONS_CACHE.put(location, dimensions);
                     return dimensions;
                 }
-            } catch (IOException e) {
+            } catch (IOException ignored) {
                 return new int[]{IMG_WIDTH, IMG_HEIGHT};
             }
         }
         return new int[]{IMG_WIDTH, IMG_HEIGHT};
+    }
+
+    /** Reads width and height directly from a PNG IHDR chunk without invoking AWT ImageIO. */
+    static int[] readPngDimensions(InputStream inputStream) throws IOException {
+        byte[] header = inputStream.readNBytes(24);
+        if (header.length < 24) {
+            return null;
+        }
+        for (int i = 0; i < PNG_SIGNATURE.length; i++) {
+            if (header[i] != PNG_SIGNATURE[i]) {
+                return null;
+            }
+        }
+        int width = ((header[16] & 0xFF) << 24)
+                | ((header[17] & 0xFF) << 16)
+                | ((header[18] & 0xFF) << 8)
+                | (header[19] & 0xFF);
+        int height = ((header[20] & 0xFF) << 24)
+                | ((header[21] & 0xFF) << 16)
+                | ((header[22] & 0xFF) << 8)
+                | (header[23] & 0xFF);
+        return width > 0 && height > 0 ? new int[]{width, height} : null;
     }
 
     public static Component getCategoryName(String category) {

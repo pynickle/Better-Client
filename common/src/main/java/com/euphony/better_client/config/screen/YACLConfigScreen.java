@@ -7,37 +7,16 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Function;
 
 public class YACLConfigScreen extends Screen {
     public static final String CLIENT_CATEGORY = "client";
 
     private final Screen parent;
-
-    @Nullable
-    private Screen chatConfigScreen = null;
-
-    @Nullable
-    private Screen cheatingConfigScreen = null;
-
-    @Nullable
-    private Screen merchantConfigScreen = null;
-
-    @Nullable
-    private Screen optimizationConfigScreen = null;
-
-    @Nullable
-    private Screen screenConfigScreen = null;
-
-    @Nullable
-    private Screen tooltipConfigScreen = null;
-
-    @Nullable
-    private Screen miscellaneitiesConfigScreen = null;
-
-    @Nullable
-    private Screen visualityConfigScreen = null;
 
     public YACLConfigScreen(@Nullable Screen parent) {
         super(Component.translatable("yacl3.config.better_client:config"));
@@ -58,12 +37,7 @@ public class YACLConfigScreen extends Screen {
         context.pose().translate((float) this.width / 2, 10);
         context.pose().scale(scale, scale);
         context.pose().translate((float) -this.width / 2, 0);
-        context.centeredText(
-                this.minecraft.font,
-                Component.translatable("yacl3.config.better_client:config"),
-                this.width / 2,
-                0,
-                0xFFFFFFFF);
+        context.centeredText(this.minecraft.font, this.title, this.width / 2, 0, 0xFFFFFFFF);
         context.pose().popMatrix();
     }
 
@@ -71,131 +45,40 @@ public class YACLConfigScreen extends Screen {
     protected void init() {
         super.init();
 
-        int buttonWidth = (this.width - 100) / 4;
-        int buttonHeight = 20;
         int spacing = 18;
         int startX = 20;
         int startY = 50;
-
-        addRenderableWidget(new CategoryButton(
-                startX,
-                startY,
-                buttonWidth,
-                buttonHeight,
-                Component.translatable("yacl3.config.better_client:config.category.chat"),
-                Items.WRITABLE_BOOK,
-                (btn) -> {
-                    if (this.chatConfigScreen == null) {
-                        this.chatConfigScreen = ChatConfigScreen.generateScreen(this);
-                    }
-                    this.minecraft.gui.setScreen(this.chatConfigScreen);
-                }));
-
-        addRenderableWidget(new CategoryButton(
-                startX + (buttonWidth + spacing),
-                startY,
-                buttonWidth,
-                buttonHeight,
-                Component.translatable("yacl3.config.better_client:config.category.cheating"),
-                Items.BARRIER,
-                (btn) -> {
-                    if (this.cheatingConfigScreen == null) {
-                        this.cheatingConfigScreen = CheatingConfigScreen.generateScreen(this);
-                    }
-                    this.minecraft.gui.setScreen(this.cheatingConfigScreen);
-                }));
-
-        addRenderableWidget(new CategoryButton(
-                startX + (buttonWidth + spacing) * 2,
-                startY,
-                buttonWidth,
-                buttonHeight,
-                Component.translatable("yacl3.config.better_client:config.category.merchant"),
-                Items.EMERALD,
-                (btn) -> {
-                    if (this.merchantConfigScreen == null) {
-                        this.merchantConfigScreen = MerchantConfigScreen.generateScreen(this);
-                    }
-                    this.minecraft.gui.setScreen(this.merchantConfigScreen);
-                }));
-
-        addRenderableWidget(new CategoryButton(
-                startX + (buttonWidth + spacing) * 3,
-                startY,
-                buttonWidth,
-                buttonHeight,
-                Component.translatable("yacl3.config.better_client:config.category.optimization"),
-                Items.BLAZE_POWDER,
-                (btn) -> {
-                    if (this.optimizationConfigScreen == null) {
-                        this.optimizationConfigScreen = OptimizationConfigScreen.generateScreen(this);
-                    }
-                    this.minecraft.gui.setScreen(this.optimizationConfigScreen);
-                }));
-
+        int buttonHeight = 20;
+        int buttonWidth = Math.max(40, (this.width - startX * 2 - spacing * 3) / 4);
         int secondRowY = startY + buttonHeight + spacing;
 
-        addRenderableWidget(new CategoryButton(
-                startX,
-                secondRowY,
-                buttonWidth,
-                buttonHeight,
-                Component.translatable("yacl3.config.better_client:config.category.screen"),
-                Items.ITEM_FRAME,
-                (btn) -> {
-                    if (this.screenConfigScreen == null) {
-                        this.screenConfigScreen = ScreenConfigScreen.generateScreen(this);
-                    }
-                    this.minecraft.gui.setScreen(this.screenConfigScreen);
-                }));
+        addCategory(startX, startY, buttonWidth, buttonHeight, "chat", Items.WRITABLE_BOOK, ChatConfigScreen::generateScreen);
+        addCategory(startX + (buttonWidth + spacing), startY, buttonWidth, buttonHeight, "cheating", Items.BARRIER, CheatingConfigScreen::generateScreen);
+        addCategory(startX + (buttonWidth + spacing) * 2, startY, buttonWidth, buttonHeight, "merchant", Items.EMERALD, MerchantConfigScreen::generateScreen);
+        addCategory(startX + (buttonWidth + spacing) * 3, startY, buttonWidth, buttonHeight, "optimization", Items.BLAZE_POWDER, OptimizationConfigScreen::generateScreen);
 
-        addRenderableWidget(new CategoryButton(
-                startX + (buttonWidth + spacing),
-                secondRowY,
-                buttonWidth,
-                buttonHeight,
-                Component.translatable("yacl3.config.better_client:config.category.tooltip"),
-                Items.BOOK,
-                (btn) -> {
-                    if (this.tooltipConfigScreen == null) {
-                        this.tooltipConfigScreen = TooltipConfigScreen.generateScreen(this);
-                    }
-                    this.minecraft.gui.setScreen(this.tooltipConfigScreen);
-                }));
+        addCategory(startX, secondRowY, buttonWidth, buttonHeight, "screen", Items.ITEM_FRAME, ScreenConfigScreen::generateScreen);
+        addCategory(startX + (buttonWidth + spacing), secondRowY, buttonWidth, buttonHeight, "tooltip", Items.BOOK, TooltipConfigScreen::generateScreen);
+        addCategory(startX + (buttonWidth + spacing) * 2, secondRowY, buttonWidth, buttonHeight, "visuality", Items.ENDER_EYE, VisualityConfigScreen::generateScreen);
+        addCategory(startX + (buttonWidth + spacing) * 3, secondRowY, buttonWidth, buttonHeight, "miscellaneities", Items.BUNDLE, MiscellaneitiesConfigScreen::generateScreen);
 
-        addRenderableWidget(new CategoryButton(
-                startX + (buttonWidth + spacing) * 2,
-                secondRowY,
-                buttonWidth,
-                buttonHeight,
-                Component.translatable("yacl3.config.better_client:config.category.visuality"),
-                Items.ENDER_EYE,
-                (btn) -> {
-                    if (this.visualityConfigScreen == null) {
-                        this.visualityConfigScreen = VisualityConfigScreen.generateScreen(this);
-                    }
-                    this.minecraft.gui.setScreen(this.visualityConfigScreen);
-                }));
-
-        addRenderableWidget(new CategoryButton(
-                startX + (buttonWidth + spacing) * 3,
-                secondRowY,
-                buttonWidth,
-                buttonHeight,
-                Component.translatable("yacl3.config.better_client:config.category.miscellaneities"),
-                Items.BUNDLE,
-                (btn) -> {
-                    if (this.miscellaneitiesConfigScreen == null) {
-                        this.miscellaneitiesConfigScreen = MiscellaneitiesConfigScreen.generateScreen(this);
-                    }
-                    this.minecraft.gui.setScreen(this.miscellaneitiesConfigScreen);
-                }));
-
-        int doneButtonWidth = this.width - 300;
-        var buttonWidget = Button.builder(CommonComponents.GUI_DONE, (btn) -> this.minecraft.gui.setScreen(this.parent))
+        int doneButtonWidth = Math.clamp(this.width - 300, Math.min(120, this.width - 40), 200);
+        Button doneButton = Button.builder(CommonComponents.GUI_DONE, btn -> this.minecraft.gui.setScreen(this.parent))
                 .bounds(this.width / 2 - doneButtonWidth / 2, this.height - 30, doneButtonWidth, 20)
                 .build();
 
-        this.addRenderableWidget(buttonWidget);
+        this.addRenderableWidget(doneButton);
+    }
+
+    private void addCategory(
+            int x, int y, int width, int height, String categoryKey, Item icon, Function<Screen, Screen> factory) {
+        addRenderableWidget(new CategoryButton(
+                x,
+                y,
+                width,
+                height,
+                Component.translatable("yacl3.config.better_client:config.category." + categoryKey),
+                icon,
+                btn -> this.minecraft.gui.setScreen(factory.apply(this))));
     }
 }

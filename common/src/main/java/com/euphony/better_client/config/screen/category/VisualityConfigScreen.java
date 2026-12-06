@@ -89,7 +89,7 @@ public class VisualityConfigScreen {
                         DEFAULTS.trialSpawnerCooldown,
                         () -> config.trialSpawnerCooldown,
                         newVal -> config.trialSpawnerCooldown = newVal)
-                .controller(LongFieldControllerBuilder::create)
+                .controller(opt -> LongFieldControllerBuilder.create(opt).min(1L))
                 .build();
 
         Option<Boolean> enableDynamicTimerColorOpt = ConfigUtils.buildBooleanOption(

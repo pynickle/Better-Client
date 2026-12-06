@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -37,33 +38,19 @@ public class Config {
                                 || (json.isJsonPrimitive() && json.getAsJsonPrimitive().isBoolean())) {
                             return AutoAdaptMode.AUTO;
                         }
-                        return AutoAdaptMode.valueOf(json.getAsString());
+                        if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isString()) {
+                            try {
+                                return AutoAdaptMode.valueOf(json.getAsString().trim().toUpperCase(Locale.ROOT));
+                            } catch (IllegalArgumentException ignored) {
+                                return AutoAdaptMode.AUTO;
+                            }
+                        }
+                        return AutoAdaptMode.AUTO;
                     })
             .setPrettyPrinting()
             .create();
-    private static final Path BASE_PATH = Platform.getConfigFolder().resolve(BetterClient.MOD_ID);
-    private static final Path PATH = BASE_PATH.resolve("client.json");
-    private static final Path TEMP_PATH = BASE_PATH.resolve("client.json.tmp");
-    private static final boolean DURABILITY_TOOLTIP_MOD_LOADED;
-    private static final boolean EXPERIMENTAL_WARNING_MOD_LOADED;
-    private static final boolean JADE_LOADED;
-    private static final boolean BETTER_MOUNT_HUD_LOADED;
-    private static final boolean LEAVE_MY_BARS_ALONE_LOADED;
-    private static final boolean TRAVELERS_TITLES_LOADED;
 
-    static {
-        Set<String> loadedModIds = Set.copyOf(Platform.getModIds());
-        DURABILITY_TOOLTIP_MOD_LOADED = containsAny(
-                loadedModIds, "durabilitytooltip", "rmes-durability-tooltips", "durabilityviewer");
-        EXPERIMENTAL_WARNING_MOD_LOADED = containsAny(
-                loadedModIds, "hideexperimentalwarning", "yeetusexperimentus", "experimentalist");
-        JADE_LOADED = loadedModIds.contains("jade");
-        BETTER_MOUNT_HUD_LOADED = loadedModIds.contains("bettermounthud");
-        LEAVE_MY_BARS_ALONE_LOADED = loadedModIds.contains("leavemybarsalone");
-        TRAVELERS_TITLES_LOADED = loadedModIds.contains("travelerstitles");
-    }
-
-    public static Config DEFAULTS = new Config();
+    public static final Config DEFAULTS = new Config();
 
     public boolean enableFadingNightVision = true;
     public double fadingOutDuration = 3.0D;
@@ -224,25 +211,22 @@ public class Config {
     }
 
     public static void load() {
-        if (Files.notExists(BASE_PATH)) {
+        Path basePath = PlatformPaths.BASE_PATH;
+        Path configPath = PlatformPaths.PATH;
+        if (Files.notExists(basePath)) {
             try {
-                Files.createDirectories(BASE_PATH);
+                Files.createDirectories(basePath);
             } catch (Exception e) {
                 LOGGER.error("Couldn't create config directory: ", e);
                 return;
             }
         }
-        if (Files.notExists(PATH)) {
+        if (Files.notExists(configPath)) {
             save();
             return;
         }
         try {
-            Config loaded = GSON.fromJson(Files.readString(PATH), Config.class);
-            if (loaded == null) {
-                throw new IllegalStateException("Config document is null");
-            }
-            loaded.normalizeAutoAdaptOptions();
-            loaded.chatMaxMessages = clampChatMaxMessages(loaded.chatMaxMessages);
+            Config loaded = fromJson(Files.readString(configPath));
             String migratedTemplate = HistoryBoundary.migrateTemplate(loaded.chatHistorySeparatorTemplate);
             if (!Objects.equals(migratedTemplate, loaded.chatHistorySeparatorTemplate)) {
                 loaded.chatHistorySeparatorTemplate = migratedTemplate;
@@ -256,29 +240,78 @@ public class Config {
         }
     }
 
+    /** Parses a JSON document into a validated and normalized {@link Config}. */
+    public static Config fromJson(String json) {
+        Config loaded = GSON.fromJson(json, Config.class);
+        if (loaded == null) {
+            throw new IllegalStateException("Config document is null");
+        }
+        loaded.normalize();
+        return loaded;
+    }
+
     public static int clampChatMaxMessages(int chatMaxMessages) {
         return Math.clamp(chatMaxMessages, MIN_CHAT_MAX_MESSAGES, MAX_CHAT_MAX_MESSAGES);
     }
 
-    private void normalizeAutoAdaptOptions() {
+    /** Restores safe defaults for missing/null fields and clamps numeric values to valid bounds. */
+    public void normalize() {
         if (bundlePanelView == null) bundlePanelView = BundlePanelSession.View.MERGED;
         if (enableDurabilityTooltip == null) enableDurabilityTooltip = AutoAdaptMode.AUTO;
         if (enableNoExperimentalWarning == null) enableNoExperimentalWarning = AutoAdaptMode.AUTO;
         if (enableFoodBarWhileMounted == null) enableFoodBarWhileMounted = AutoAdaptMode.AUTO;
         if (enableExperienceBarWhileMounted == null) enableExperienceBarWhileMounted = AutoAdaptMode.AUTO;
         if (enableBiomeTitle == null) enableBiomeTitle = AutoAdaptMode.AUTO;
+        if (durabilityTooltipStyle == null) durabilityTooltipStyle = DurabilityTooltipStyle.NUMBER;
+        if (tradingHudPos == null) tradingHudPos = TradingHudPos.TOP_RIGHT;
+        if (totemBarRenderMode == null) totemBarRenderMode = TotemBarRenderMode.COMBINED;
+        if (potionBarPos == null) potionBarPos = PotionBarPos.CENTER;
+        if (newItemMarkerPosition == null) newItemMarkerPosition = NewItemMarkerPosition.UPPER_LEFT;
+        if (posFormat == null) posFormat = DEFAULTS.posFormat;
+        if (chatHistorySeparatorTemplate == null) chatHistorySeparatorTemplate = HistoryBoundary.DEFAULT_TEMPLATE;
+
+        if (clickThroughContainers == null) {
+            clickThroughContainers = new ArrayList<>(DEFAULTS.clickThroughContainers);
+        } else {
+            List<String> sanitized = new ArrayList<>(clickThroughContainers.size());
+            for (String entry : clickThroughContainers) {
+                if (entry != null && !entry.isBlank()) {
+                    sanitized.add(entry.trim());
+                }
+            }
+            clickThroughContainers = sanitized;
+        }
+
+        chatMaxMessages = clampChatMaxMessages(chatMaxMessages);
+        fadingOutDuration = clampFinite(fadingOutDuration, 0.5, 60.0, DEFAULTS.fadingOutDuration);
+        speedMultiplier = clampFinite(speedMultiplier, 0.1, 20.0, DEFAULTS.speedMultiplier);
+        displayDuration = clampFinite(displayDuration, 0.0, 60.0, DEFAULTS.displayDuration);
+        fadeInTime = Math.max(0, fadeInTime);
+        fadeOutTime = Math.max(0, fadeOutTime);
+        scale = clampFinite(scale, 0.1, 10.0, DEFAULTS.scale);
+        cooldownTime = clampFinite(cooldownTime, 0.0, 60.0, DEFAULTS.cooldownTime);
+        ctrlSpeedMultiplier = Math.max(1, ctrlSpeedMultiplier);
+        trialSpawnerCooldown = Math.max(1L, trialSpawnerCooldown);
+        potionBarMaxEffects = Math.max(0, potionBarMaxEffects);
+    }
+
+    private static double clampFinite(double value, double min, double max, double fallback) {
+        if (!Double.isFinite(value)) {
+            return fallback;
+        }
+        return Math.clamp(value, min, max);
     }
 
     public boolean isDurabilityTooltipEnabled() {
-        return enableDurabilityTooltip.resolve(!DURABILITY_TOOLTIP_MOD_LOADED);
+        return enableDurabilityTooltip.resolve(!LoadedMods.DURABILITY_TOOLTIP_MOD_LOADED);
     }
 
     public boolean isNoExperimentalWarningEnabled() {
-        return enableNoExperimentalWarning.resolve(!EXPERIMENTAL_WARNING_MOD_LOADED);
+        return enableNoExperimentalWarning.resolve(!LoadedMods.EXPERIMENTAL_WARNING_MOD_LOADED);
     }
 
     public int getPotionBarYOffset() {
-        return autoAdaptPotionBarYOffset && JADE_LOADED ? 23 : potionBarYOffset;
+        return autoAdaptPotionBarYOffset && LoadedMods.JADE_LOADED ? 23 : potionBarYOffset;
     }
 
     public boolean isFoodBarWhileMountedEnabled() {
@@ -286,20 +319,23 @@ public class Config {
     }
 
     public boolean isMountedFoodBarModLoaded() {
-        return BETTER_MOUNT_HUD_LOADED || LEAVE_MY_BARS_ALONE_LOADED;
+        return LoadedMods.BETTER_MOUNT_HUD_LOADED || LoadedMods.LEAVE_MY_BARS_ALONE_LOADED;
     }
 
     public boolean isExperienceBarWhileMountedEnabled() {
-        return enableExperienceBarWhileMounted.resolve(!LEAVE_MY_BARS_ALONE_LOADED);
+        return enableExperienceBarWhileMounted.resolve(!LoadedMods.LEAVE_MY_BARS_ALONE_LOADED);
     }
 
     public boolean isBiomeTitleEnabled() {
-        return enableBiomeTitle.resolve(!TRAVELERS_TITLES_LOADED);
+        return enableBiomeTitle.resolve(!LoadedMods.TRAVELERS_TITLES_LOADED);
     }
 
     public static void save() {
         try {
-            Files.writeString(TEMP_PATH, GSON.toJson(config) + System.lineSeparator());
+            if (Files.notExists(PlatformPaths.BASE_PATH)) {
+                Files.createDirectories(PlatformPaths.BASE_PATH);
+            }
+            Files.writeString(PlatformPaths.TEMP_PATH, GSON.toJson(config) + System.lineSeparator());
             replaceConfigFile();
         } catch (Exception e) {
             LOGGER.error("Couldn't save config file: ", e);
@@ -308,10 +344,14 @@ public class Config {
 
     private static void replaceConfigFile() throws IOException {
         try {
-            Files.move(TEMP_PATH, PATH, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(
+                    PlatformPaths.TEMP_PATH,
+                    PlatformPaths.PATH,
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException e) {
             // A same-directory move still replaces the previous file only when the new file is complete.
-            Files.move(TEMP_PATH, PATH, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(PlatformPaths.TEMP_PATH, PlatformPaths.PATH, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -322,6 +362,24 @@ public class Config {
             }
         }
         return false;
+    }
+
+    private static final class PlatformPaths {
+        private static final Path BASE_PATH = Platform.getConfigFolder().resolve(BetterClient.MOD_ID);
+        private static final Path PATH = BASE_PATH.resolve("client.json");
+        private static final Path TEMP_PATH = BASE_PATH.resolve("client.json.tmp");
+    }
+
+    private static final class LoadedMods {
+        private static final Set<String> LOADED_MOD_IDS = Set.copyOf(Platform.getModIds());
+        private static final boolean DURABILITY_TOOLTIP_MOD_LOADED = containsAny(
+                LOADED_MOD_IDS, "durabilitytooltip", "rmes-durability-tooltips", "durabilityviewer");
+        private static final boolean EXPERIMENTAL_WARNING_MOD_LOADED = containsAny(
+                LOADED_MOD_IDS, "hideexperimentalwarning", "yeetusexperimentus", "experimentalist");
+        private static final boolean JADE_LOADED = LOADED_MOD_IDS.contains("jade");
+        private static final boolean BETTER_MOUNT_HUD_LOADED = LOADED_MOD_IDS.contains("bettermounthud");
+        private static final boolean LEAVE_MY_BARS_ALONE_LOADED = LOADED_MOD_IDS.contains("leavemybarsalone");
+        private static final boolean TRAVELERS_TITLES_LOADED = LOADED_MOD_IDS.contains("travelerstitles");
     }
 
 }

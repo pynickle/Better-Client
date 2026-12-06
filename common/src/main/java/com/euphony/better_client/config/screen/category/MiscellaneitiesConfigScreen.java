@@ -15,6 +15,7 @@ import dev.isxander.yacl3.api.controller.StringControllerBuilder;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static com.euphony.better_client.BetterClient.config;
@@ -68,9 +69,9 @@ public class MiscellaneitiesConfigScreen {
                 .description(OptionDescription.of(Component.translatable(String.format(
                         "yacl3.config.%s:config.clickThroughContainers.desc", BetterClient.MOD_ID))))
                 .binding(
-                        DEFAULTS.clickThroughContainers,
+                        List.copyOf(DEFAULTS.clickThroughContainers),
                         () -> config.clickThroughContainers,
-                        newVal -> config.clickThroughContainers = newVal)
+                        newVal -> config.clickThroughContainers = new ArrayList<>(newVal))
                 .controller(StringControllerBuilder::create)
                 .initial("minecraft:")
                 .build();
