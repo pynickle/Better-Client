@@ -13,12 +13,13 @@ public class FullBrightnessEvent {
     private static boolean wasKeyPressed = false;
 
     public static void clientLevelPre(ClientLevel clientLevel) {
+        if (!config.enableFullBrightnessToggle) {
+            wasKeyPressed = false;
+            return;
+        }
+
         boolean isKeyPressed = BCKeyMappings.fullBrightnessToggle().isDown();
-
-        if (!config.enableFullBrightnessToggle) return;
-
         Minecraft minecraft = Minecraft.getInstance();
-        // 检查是否有输入框正在被使用（额外的安全检查）
         if (minecraft.screen != null && isInputFieldFocused(minecraft)) {
             wasKeyPressed = isKeyPressed;
             return;
@@ -43,7 +44,6 @@ public class FullBrightnessEvent {
     private static boolean isInputFieldFocused(Minecraft minecraft) {
         if (minecraft.screen == null) return false;
 
-        // 检查当前焦点组件是否为输入框
         var focusedWidget = minecraft.screen.getFocused();
         return focusedWidget instanceof EditBox || focusedWidget instanceof MultiLineEditBox;
     }

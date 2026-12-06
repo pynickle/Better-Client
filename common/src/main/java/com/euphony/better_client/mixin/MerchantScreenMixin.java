@@ -16,15 +16,13 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.HashMap;
-import java.util.Map;
 
 import static com.euphony.better_client.BetterClient.config;
 
@@ -40,23 +38,29 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
     private FastTradingButton better_client$fastTradingButton;
 
     @Unique
-    private final Map<Integer, Component> better_client$tradeDescriptionCache = new HashMap<>();
-
-    @Unique
     private int better_client$lastCachedShopItem = -1;
 
+    @Unique
+    private boolean better_client$lastCachedInactiveAlt;
+
+    @Unique
+    private MerchantOffer better_client$lastCachedOffer;
+
     @Inject(method = "init", at = @At("TAIL"))
-    public void addSpeedTradeButton(CallbackInfo ci) {
+    private void better_client$addSpeedTradeButton(CallbackInfo ci) {
         if (!config.enableFastTrading) return;
 
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
 
         this.better_client$fastTradingButton = new FastTradingButton(i + 247, j + 37, 18, 18, (button) -> {
+            if (this.minecraft.getConnection() == null) return;
             this.menu.setSelectionHint(this.shopItem);
             this.minecraft.getConnection().send(new ServerboundSelectTradePacket(this.shopItem));
             better_client$tradeState = 1;
         });
+        this.better_client$lastCachedShopItem = -1;
+        this.better_client$lastCachedOffer = null;
         this.addRenderableWidget(better_client$fastTradingButton);
     }
 
@@ -64,135 +68,148 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
     protected void containerTick() {
         super.containerTick();
 
-        if (!config.enableFastTrading) return;
+        if (!config.enableFastTrading || this.better_client$fastTradingButton == null) return;
 
         this.better_client$fastTradingButton.active = false;
 
-        Inventory inventory;
-        if (this.minecraft.player != null) {
-            inventory = this.minecraft.player.getInventory();
-            MerchantOffer merchantOffer = menu.getOffers().get(this.shopItem);
+        if (this.minecraft.player == null) return;
 
-            if (merchantOffer.getUses() == merchantOffer.getMaxUses()) {
-                this.better_client$fastTradingButton.active = false;
+        MerchantOffers offers = this.menu.getOffers();
+        if (this.shopItem < 0 || this.shopItem >= offers.size()) {
+            this.better_client$tradeState = 0;
+            return;
+        }
+
+        Inventory inventory = this.minecraft.player.getInventory();
+        MerchantOffer merchantOffer = offers.get(this.shopItem);
+        ItemStack sellItem = merchantOffer.getResult();
+        boolean inactiveAlt = better_client$isInactiveAlt(sellItem);
+
+        if (!merchantOffer.isOutOfStock() && !inactiveAlt) {
+            ItemStack costA = merchantOffer.getCostA();
+            ItemStack costB = merchantOffer.getCostB();
+
+            ItemStack slotA = menu.slots.get(0).getItem();
+            ItemStack slotB = menu.slots.get(1).getItem();
+
+            int costACount = better_client$getItemTotalCountWithSlots(inventory, costA, slotA, slotB);
+            boolean hasEnoughCostA = costA.getCount() > 0 && costACount >= costA.getCount();
+
+            if (!costB.isEmpty()) {
+                int costBCount = better_client$getItemTotalCountWithSlots(inventory, costB, slotA, slotB);
+                boolean hasEnoughCostB = costB.getCount() > 0 && costBCount >= costB.getCount();
+                this.better_client$fastTradingButton.active = hasEnoughCostA && hasEnoughCostB;
             } else {
-                ItemStack costA = merchantOffer.getCostA();
-                ItemStack costB = merchantOffer.getCostB();
+                this.better_client$fastTradingButton.active = hasEnoughCostA;
+            }
+        }
 
-                ItemStack sellItem = merchantOffer.getResult();
+        if (this.better_client$lastCachedShopItem != this.shopItem
+                || this.better_client$lastCachedInactiveAlt != inactiveAlt
+                || this.better_client$lastCachedOffer != merchantOffer) {
+            Component tradeDescription = better_client$generateTradeDescription(merchantOffer, inactiveAlt);
+            this.better_client$fastTradingButton.setTooltip(Tooltip.create(tradeDescription));
+            this.better_client$lastCachedShopItem = this.shopItem;
+            this.better_client$lastCachedInactiveAlt = inactiveAlt;
+            this.better_client$lastCachedOffer = merchantOffer;
+        }
 
-                ItemStack slotA = menu.slots.get(0).getItem();
-                ItemStack slotB = menu.slots.get(1).getItem();
-
-                int costACount = better_client$getItemTotalCountWithSlots(inventory, costA, slotA, slotB);
-                boolean hasEnoughCostA = costACount >= costA.getCount() && costA.getCount() > 0;
-
-                if (!better_client$isInactiveAlt(sellItem)) {
-                    if (!merchantOffer.getCostB().isEmpty()) {
-                        int costBCount = better_client$getItemTotalCountWithSlots(inventory, costB, slotA, slotB);
-                        boolean hasEnoughCostB = costBCount >= costB.getCount() && costB.getCount() > 0;
-
-                        this.better_client$fastTradingButton.active = hasEnoughCostA && hasEnoughCostB;
+        if (better_client$tradeState > 0) {
+            switch (better_client$tradeState) {
+                case 1 -> {
+                    ItemStack costA = merchantOffer.getCostA();
+                    if (!costA.isEmpty()) {
+                        better_client$fillSlot(0, costA);
+                    }
+                    ItemStack costB = merchantOffer.getCostB();
+                    if (!costB.isEmpty()) {
+                        better_client$fillSlot(1, costB);
+                    }
+                    better_client$tradeState = 2;
+                }
+                case 2 -> {
+                    if (!this.menu.getSlot(2).getItem().isEmpty()) {
+                        slotClicked(this.menu.getSlot(2), 2, 0, ContainerInput.QUICK_MOVE);
+                        better_client$tradeState = 3;
                     } else {
-                        this.better_client$fastTradingButton.active = hasEnoughCostA;
+                        better_client$tradeState = 4;
                     }
                 }
-            }
-
-            Component tradeDescription;
-            if (this.better_client$lastCachedShopItem == this.shopItem
-                    && this.better_client$tradeDescriptionCache.containsKey(this.shopItem)) {
-                tradeDescription = this.better_client$tradeDescriptionCache.get(this.shopItem);
-            } else {
-                tradeDescription = better_client$generateTradeDescription(merchantOffer);
-                this.better_client$tradeDescriptionCache.put(this.shopItem, tradeDescription);
-                this.better_client$lastCachedShopItem = this.shopItem;
-            }
-
-            this.better_client$fastTradingButton.setTooltip(Tooltip.create(tradeDescription));
-
-            if (better_client$tradeState > 0) {
-                MerchantOffer offer = menu.getOffers().get(this.shopItem);
-
-                switch (better_client$tradeState) {
-                    case 1:
-                        ItemStack item = offer.getItemCostA().itemStack();
-                        if (!item.isEmpty()) {
-                            better_client$fillSlots(item);
-                        }
-                        offer.getItemCostB().ifPresent(cost -> better_client$fillSlots(cost.itemStack()));
-                        better_client$tradeState = 2;
-                        break;
-
-                    case 2:
-                        if (!this.menu.getSlot(2).getItem().isEmpty()) {
-
-                            slotClicked(this.menu.getSlot(2), 2, 0, ContainerInput.QUICK_MOVE);
-                            better_client$tradeState = 3;
-                        } else {
-                            better_client$tradeState = 0;
-                        }
-                        break;
-
-                    case 3:
-                        if (offer.getUses() < offer.getMaxUses() && inventory.getFreeSlot() != -1) {
-                            better_client$tradeState = 1;
-                        } else {
-                            better_client$tradeState = 4;
-                        }
-                        break;
-                    case 4:
-                        slotClicked(this.menu.getSlot(0), 0, 0, ContainerInput.QUICK_MOVE);
-                        slotClicked(this.menu.getSlot(1), 1, 0, ContainerInput.QUICK_MOVE);
-                        better_client$tradeState = 0;
+                case 3 -> {
+                    if (!merchantOffer.isOutOfStock() && inventory.getFreeSlot() != -1) {
+                        better_client$tradeState = 1;
+                    } else {
+                        better_client$tradeState = 4;
+                    }
                 }
+                case 4 -> {
+                    if (!this.menu.getSlot(0).getItem().isEmpty()) {
+                        slotClicked(this.menu.getSlot(0), 0, 0, ContainerInput.QUICK_MOVE);
+                    }
+                    if (!this.menu.getSlot(1).getItem().isEmpty()) {
+                        slotClicked(this.menu.getSlot(1), 1, 0, ContainerInput.QUICK_MOVE);
+                    }
+                    better_client$tradeState = 0;
+                }
+                default -> better_client$tradeState = 0;
             }
         }
     }
 
     @Unique
-    private void better_client$fillSlots(ItemStack item) {
-        int count = 0;
-        for (int i = 3; i < 39; i++) {
-            ItemStack invstack = this.menu.getSlot(i).getItem();
-            if (!ItemStack.isSameItemSameComponents(item, invstack)) {
+    private void better_client$fillSlot(int targetSlotIndex, ItemStack requiredItem) {
+        int maxStackSize = requiredItem.getMaxStackSize();
+        ItemStack existing = this.menu.getSlot(targetSlotIndex).getItem();
+        if (!existing.isEmpty()) {
+            if (!ItemStack.isSameItemSameComponents(requiredItem, existing)) {
+                slotClicked(this.menu.getSlot(targetSlotIndex), targetSlotIndex, 0, ContainerInput.QUICK_MOVE);
+                if (!this.menu.getSlot(targetSlotIndex).getItem().isEmpty()) {
+                    return;
+                }
+            } else if (existing.getCount() >= maxStackSize) {
+                return;
+            }
+        }
+
+        for (int i = 3; i < 39 && i < this.menu.slots.size(); i++) {
+            ItemStack invStack = this.menu.getSlot(i).getItem();
+            if (invStack.isEmpty() || !ItemStack.isSameItemSameComponents(requiredItem, invStack)) {
                 continue;
             }
 
-            count += invstack.getCount();
+            slotClicked(this.menu.getSlot(i), i, 0, ContainerInput.PICKUP);
+            slotClicked(this.menu.getSlot(targetSlotIndex), targetSlotIndex, 0, ContainerInput.PICKUP);
 
-            slotClicked(this.menu.getSlot(i), i, i, ContainerInput.PICKUP);
-            slotClicked(this.menu.getSlot(0), 0, 0, ContainerInput.PICKUP_ALL);
-
-            if (count > this.menu.getSlot(i).getItem().getMaxStackSize()) { // items still on the cursor
-                slotClicked(this.menu.getSlot(i), i, i, ContainerInput.PICKUP);
+            if (!this.menu.getCarried().isEmpty()) {
+                slotClicked(this.menu.getSlot(i), i, 0, ContainerInput.PICKUP);
                 break;
-            } else if (count == this.menu.getSlot(i).getItem().getMaxStackSize()) {
+            }
+            if (this.menu.getSlot(targetSlotIndex).getItem().getCount() >= maxStackSize) {
                 break;
             }
         }
     }
 
     @Unique
-    private Component better_client$generateTradeDescription(MerchantOffer offer) {
+    private Component better_client$generateTradeDescription(MerchantOffer offer, boolean inactiveAlt) {
         ItemStack costA = offer.getCostA();
         ItemStack costB = offer.getCostB();
         ItemStack sellItem = offer.getResult();
 
         MutableComponent component = Component.empty();
 
-        if (better_client$isInactiveAlt(sellItem)) {
+        if (inactiveAlt) {
             component.append(Component.translatable("message.better_client.fast_trading.alt")
                     .withStyle(ChatFormatting.RED));
         }
 
         component.append(ItemUtils.getWrappedItemName(costA));
         if (!costB.isEmpty()) {
-            component.append(ItemUtils.createTooltip(" + "));
+            component.append(Component.literal(" + ").withStyle(ChatFormatting.GRAY));
             component.append(ItemUtils.getWrappedItemName(costB));
         }
 
-        component.append(ItemUtils.createTooltip(" -> "));
+        component.append(Component.literal(" -> ").withStyle(ChatFormatting.GRAY));
         component.append(ItemUtils.getWrappedItemName(sellItem));
 
         return component;
@@ -212,7 +229,7 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
     @Unique
     private boolean better_client$isInactiveAlt(ItemStack sellItem) {
         return config.enableAltKey
-                && !KeyUtils.hasAltDown() // Alt keys
+                && !KeyUtils.hasAltDown()
                 && (sellItem.isDamageableItem() || !sellItem.isStackable());
     }
 
@@ -224,19 +241,15 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
             method =
                     "extractButtonArrows(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/item/trading/MerchantOffer;II)V",
             at = @At("TAIL"))
-    private void injectExtractButtonArrows(
+    private void better_client$injectExtractButtonArrows(
             GuiGraphicsExtractor graphics, MerchantOffer offer, int xo, int decorHeight, CallbackInfo ci) {
         if (config.enableDisplayRemainingSales) {
-            // 计算剩余交易次数
-            int remainingUses = offer.getMaxUses() - offer.getUses();
+            int remainingUses = Math.max(0, offer.getMaxUses() - offer.getUses());
 
             graphics.pose().pushMatrix();
 
-            // 移动到指定位置（基于原代码的 k + 61, p + 11）
             graphics.pose().translate(xo + 61, decorHeight + 11);
-            // 缩放文本（与原代码一致）
             graphics.pose().scale(0.6F, 0.6F);
-            // 绘制剩余次数文本，白色 (0xFFFFFFFF)，无阴影
             graphics.text(this.font, String.valueOf(remainingUses), 0, 0, 0xFFFFFFFF, false);
 
             graphics.pose().popMatrix();

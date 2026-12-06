@@ -2,29 +2,26 @@ package com.euphony.better_client.neoforge.client;
 
 import com.euphony.better_client.BetterClient;
 import com.euphony.better_client.client.command.ClientWeatherCommand;
-import com.euphony.better_client.client.events.*;
-import com.euphony.better_client.service.ChatHistoryManager;
-import com.euphony.better_client.service.ItemFrameVisibilityManager;
+import com.euphony.better_client.client.events.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.tutorial.TutorialSteps;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 @EventBusSubscriber(modid = BetterClient.MOD_ID, value = Dist.CLIENT)
 public final class BCClientNeoforge {
-    private static ClientLevel knownLevel;
+    private BCClientNeoforge() {
+    }
 
     @SubscribeEvent
     private static void onClientStarted(ClientStartedEvent event) {
-        event.getClient().execute(() -> {
-            Minecraft.getInstance().getTutorial().setStep(TutorialSteps.NONE);
-        });
+        ClientLifecycleEvents.onClientStarted(event.getClient());
     }
 
     @SubscribeEvent
@@ -35,55 +32,29 @@ public final class BCClientNeoforge {
     @SubscribeEvent
     private static void onClientTickPre(ClientTickEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
-        BiomeTitleEvent.clientPre(minecraft);
-
-        LocalPlayer player = minecraft.player;
-        if (player != null) {
-            FasterClimbingEvent.playerPre(player);
-        }
-
-        ClientLevel currentLevel = minecraft.level;
-        if (currentLevel == knownLevel) {
-            return;
-        }
-
-        ChatHistoryManager.handleLevelTransition(knownLevel, currentLevel);
-        knownLevel = currentLevel;
-        if (currentLevel != null) {
-            ItemFrameVisibilityManager.clientLevelLoad(currentLevel);
-            BiomeTitleEvent.clientLevelLoad(currentLevel);
+        ClientLifecycleEvents.onClientTickStart(minecraft);
+        ClientLevel level = minecraft.level;
+        if (level != null) {
+            ClientLifecycleEvents.onLevelTickStart(level);
         }
     }
 
     @SubscribeEvent
     private static void onClientTickPost(ClientTickEvent.Post event) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-
-        FullBrightnessEvent.clientLevelPre(level);
-        InvisibleItemFrameEvent.clientLevelPre(level);
-        TradingHudEvent.clientLevelPost(level);
-    }
-
-    @SubscribeEvent
-    private static void onChatReceived(ClientChatReceivedEvent.Player event) {
-        var result = BeautifiedChatEvent.chatReceived(event.getBoundChatType(), event.getMessage());
-        if (result.isInterrupted()) {
-            event.setMessage(result.object());
+        if (level != null) {
+            ClientLifecycleEvents.onLevelTickEnd(level);
         }
     }
 
     @SubscribeEvent
     private static void onItemTooltip(ItemTooltipEvent event) {
-        DurabilityTooltipEvent.tooltip(event.getItemStack(), event.getToolTip(), event.getContext(), event.getFlags());
-        CompassTooltipEvent.tooltip(event.getItemStack(), event.getToolTip(), event.getContext(), event.getFlags());
+        ClientLifecycleEvents.onItemTooltip(
+                event.getItemStack(), event.getToolTip(), event.getContext(), event.getFlags());
     }
 
     @SubscribeEvent
     private static void onKeyReleased(ScreenEvent.KeyReleased.Post event) {
-        BundleUpEvent.bundleUp(Minecraft.getInstance(), event.getScreen(), event.getKeyEvent());
+        ClientLifecycleEvents.onScreenKeyReleased(Minecraft.getInstance(), event.getScreen(), event.getKeyEvent());
     }
-
 }

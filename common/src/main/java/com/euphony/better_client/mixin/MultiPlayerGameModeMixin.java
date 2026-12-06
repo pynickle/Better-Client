@@ -2,44 +2,94 @@ package com.euphony.better_client.mixin;
 
 import com.euphony.better_client.client.events.TradingHudEvent;
 import com.euphony.better_client.utils.data.MerchantInfo;
+import com.euphony.better_client.utils.mc.TradingUtils;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import static com.euphony.better_client.BetterClient.config;
 
-/**
- * 多人游戏模式混入类，用于处理实体交互事件
- */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeMixin {
+    @Unique
+    private boolean better_client$merchantBlockOpensTrade;
 
-    /**
-     * 当玩家与实体交互时调用
-     *
-     * @param player 玩家
-     * @param target 目标实体
-     * @param hand   交互手
-     * @param cir    回调信息
-     */
-    @Inject(at = @At("HEAD"), method = "interact")
-    public void onInteractWithEntity(
+    // Evaluated before the block mutates. Item use and placement never call these block methods,
+    // so a sneak-place against a trader does not take a slot in the merchant queue.
+    @Inject(method = "performUseItemOn", at = @At("HEAD"))
+    private void better_client$prepareMerchantBlockUse(
+            LocalPlayer player, InteractionHand hand, BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> cir) {
+        this.better_client$merchantBlockOpensTrade = TradingHudEvent.blockUseOpensMerchant(player, hand, hitResult.getBlockPos());
+    }
+
+    @WrapOperation(
+            method = "performUseItemOn",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/block/state/BlockState;useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
+    private InteractionResult better_client$captureBlockItemUse(
+            BlockState state,
+            ItemStack stack,
+            Level level,
+            Player player,
+            InteractionHand hand,
+            BlockHitResult hitResult,
+            Operation<InteractionResult> original) {
+        InteractionResult result = original.call(state, stack, level, player, hand, hitResult);
+        better_client$recordMerchantBlockUse(result);
+        return result;
+    }
+
+    @WrapOperation(
+            method = "performUseItemOn",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/block/state/BlockState;useWithoutItem(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
+    private InteractionResult better_client$captureBlockUse(
+            BlockState state,
+            Level level,
+            Player player,
+            BlockHitResult hitResult,
+            Operation<InteractionResult> original) {
+        InteractionResult result = original.call(state, level, player, hitResult);
+        better_client$recordMerchantBlockUse(result);
+        return result;
+    }
+
+    @Unique
+    private void better_client$recordMerchantBlockUse(InteractionResult result) {
+        if (!this.better_client$merchantBlockOpensTrade || !result.consumesAction()) {
+            return;
+        }
+
+        this.better_client$merchantBlockOpensTrade = false;
+        TradingHudEvent.markPlayerMerchantInteraction();
+    }
+
+    // Runs before vanilla sends ServerboundInteractPacket, and before the end-of-tick HUD request.
+    @Inject(method = "interact", at = @At("HEAD"))
+    private void better_client$onInteractWithEntity(
             Player player,
             Entity entity,
             EntityHitResult hitResult,
             InteractionHand hand,
             CallbackInfoReturnable<InteractionResult> cir) {
-        if (!config.enableTradingHud) return;
-
-        if (!(entity instanceof Merchant)) {
+        if (!config.enableTradingHud || player.isSpectator() || !TradingUtils.expectsMerchantScreen(entity)) {
             return;
         }
 
@@ -49,5 +99,6 @@ public abstract class MultiPlayerGameModeMixin {
                 TradingHudEvent.setWindowOpen(true);
             }
         });
+        TradingHudEvent.markPlayerMerchantInteraction();
     }
 }

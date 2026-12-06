@@ -12,7 +12,7 @@ public class SuspiciousStewEffectsMixin {
     @ModifyExpressionValue(
             method = "addToTooltip",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/TooltipFlag;isCreative()Z"))
-    private boolean modifyIsCreative(boolean original) {
+    private boolean better_client$modifyIsCreative(boolean original) {
         if (!config.enableSuspiciousStewTooltip) return original;
         return true;
     }

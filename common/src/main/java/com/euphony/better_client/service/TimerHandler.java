@@ -4,6 +4,7 @@ import com.euphony.better_client.utils.records.Timer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.TrialSpawnerBlock;
 import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -27,7 +28,6 @@ public class TimerHandler {
      * @return true if switching to this state should delete the timer
      */
     public static boolean shouldReset(TrialSpawnerState state) {
-        // Remove timer when spawner enters non-cooldown state
         return state != TrialSpawnerState.COOLDOWN && state != TrialSpawnerState.EJECTING_REWARD;
     }
 
@@ -39,6 +39,10 @@ public class TimerHandler {
      */
     public static boolean shouldCreate(TrialSpawnerState state) {
         return state == TrialSpawnerState.COOLDOWN || state == TrialSpawnerState.EJECTING_REWARD;
+    }
+
+    public static boolean hasAnyTimers() {
+        return !timers.isEmpty();
     }
 
     /**
@@ -122,9 +126,8 @@ public class TimerHandler {
                     removedTimer.getRemainingTicks(level.getGameTime()));
         }
 
-        // If no timers remain in this dimension, clean up the entire Map
         if (levelTimers.isEmpty()) {
-            timers.remove(dimension);
+            timers.remove(dimension, levelTimers);
         }
     }
 
@@ -153,9 +156,8 @@ public class TimerHandler {
             return expired;
         });
 
-        // If no timers remain in this dimension, clean up the entire Map
         if (levelTimers.isEmpty()) {
-            timers.remove(level.dimension());
+            timers.remove(level.dimension(), levelTimers);
         }
     }
 
@@ -177,7 +179,6 @@ public class TimerHandler {
         LOGGER.debug("Cleaned up all timers");
     }
 
-    // ==================== Spawner State Update Handling ====================
 
     /**
      * Handles trial spawner block updates, checking if timers need to be created/deleted
@@ -187,13 +188,12 @@ public class TimerHandler {
      * @param blockState Trial spawner block state
      */
     public static void onSpawnerBlockUpdate(Level level, BlockPos pos, BlockState blockState) {
-        if (!config.enableTrialSpawnerTimer) {
+        if (!config.enableTrialSpawnerTimer || blockState == null || !(blockState.getBlock() instanceof TrialSpawnerBlock)) {
             return;
         }
 
         try {
-            TrialSpawnerState spawnerState =
-                    blockState.getValue(net.minecraft.world.level.block.TrialSpawnerBlock.STATE);
+            TrialSpawnerState spawnerState = blockState.getValue(TrialSpawnerBlock.STATE);
             onSpawnerStateUpdate(level, pos, spawnerState);
         } catch (Exception e) {
             LOGGER.error("Error handling spawner block update at: {}", pos, e);
@@ -213,14 +213,12 @@ public class TimerHandler {
         }
 
         try {
-            // 如果应该创建计时器且当前没有计时器，则创建
             if (shouldCreate(state) && !hasTimer(level, pos)) {
                 long cooldownTicks = config.trialSpawnerCooldown * 20;
                 insertTimer(level, pos, level.getGameTime(), cooldownTicks);
                 return;
             }
 
-            // If timer should be reset, delete existing timer
             if (shouldReset(state)) {
                 deleteTimer(level, pos);
             }

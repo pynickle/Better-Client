@@ -19,8 +19,8 @@ public class FastTradingButton extends ImageButton {
 
     @Override
     public void extractContents(GuiGraphicsExtractor guiGraphics, int i, int j, float f) {
-        Identifier Identifier = this.sprites.get(this.isActive(), this.isHovered());
+        Identifier sprite = this.sprites.get(this.isActive(), this.isHoveredOrFocused());
         guiGraphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED, Identifier, this.getX(), this.getY(), this.width, this.height);
+                RenderPipelines.GUI_TEXTURED, sprite, this.getX(), this.getY(), this.width, this.height);
     }
 }

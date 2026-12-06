@@ -13,4 +13,8 @@ public interface BetterClientPlatform {
     String getModDisplayName(String modId);
 
     PlatformType getPlatformType();
+
+    /** Reserves right-side HUD height on NeoForge; Fabric and vanilla implementations are no-ops. */
+    default void addRightStatusBarHeight(int height) {
+    }
 }

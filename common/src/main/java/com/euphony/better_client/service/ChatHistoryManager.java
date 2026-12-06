@@ -1,7 +1,7 @@
 package com.euphony.better_client.service;
 
 import com.euphony.better_client.mixin.accessor.ChatComponentStateAccessor;
-import com.euphony.better_client.utils.FormatUtils;
+import com.euphony.better_client.mixin.accessor.DelayedMessageDeletionAccessor;
 import com.euphony.better_client.utils.JsonUtils;
 import com.euphony.better_client.utils.mc.DataUtils;
 import com.euphony.better_client.utils.mc.LevelUtils;
@@ -21,37 +21,55 @@ import net.minecraft.util.Util;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 import static com.euphony.better_client.BetterClient.LOGGER;
 import static com.euphony.better_client.BetterClient.config;
 
 public final class ChatHistoryManager {
-    private static final String SEPARATOR_MARKER = "\uE000";
+    private static final int STORE_FORMAT_VERSION = 2;
+    private static final int MAX_PERSISTED_SESSIONS = 64;
     private static final Path CHAT_HISTORY_PATH = DataUtils.getDataDir().resolve("chat_history.json");
-    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy/MM/dd");
-    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
+    private static final Path CHAT_HISTORY_TEMP_PATH = CHAT_HISTORY_PATH.resolveSibling("chat_history.json.tmp");
+    private static final Path CHAT_HISTORY_BACKUP_PATH = CHAT_HISTORY_PATH.resolveSibling("chat_history.json.bak");
 
     private static final Map<String, RuntimeChatState> RUNTIME_STATES = new HashMap<>();
     private static final Object PERSISTENT_STORE_LOCK = new Object();
+    private static final Object PERSISTENT_WRITE_LOCK = new Object();
 
     private static boolean allowVanillaClear;
-    private static boolean restoringChat;
+    private static String activeSessionKey;
+    private static HistoryBoundary<GuiMessage> historyBoundary = HistoryBoundary.none();
+    private static boolean sessionEnded = true;
     private static PersistentChatStore persistentChatStore;
+    private static boolean persistentStoreLoadStarted;
     private static boolean persistentStoreSaveScheduled;
     private static boolean persistentStoreSaveDirty;
+
+    static {
+        Runtime.getRuntime().addShutdownHook(
+                new Thread(ChatHistoryManager::flushPersistentStore, "better-client-chat-history"));
+    }
 
     private ChatHistoryManager() {
     }
 
     public static boolean shouldCancelVanillaClear(boolean history) {
         return history && config.enableChatHistoryRetention && !allowVanillaClear;
+    }
+
+    public static boolean hasHistoryBoundary() {
+        return !historyBoundary.isEmpty();
+    }
+
+    public static HistoryBoundary<GuiMessage> syncHistoryBoundary(List<GuiMessage> presentMessages) {
+        historyBoundary = historyBoundary.retainPresent(presentMessages);
+        return historyBoundary;
     }
 
     public static void saveCurrentSession() {
@@ -65,29 +83,59 @@ public final class ChatHistoryManager {
                 LevelUtils.getCurrentSessionName(minecraft, minecraft.level));
     }
 
-    public static void handleLevelTransition(ClientLevel previousLevel, ClientLevel currentLevel) {
+    public static void handleDisconnect() {
+        saveCurrentSession();
+        flushPersistentStore();
+        sessionEnded = true;
+    }
+
+    public static void preloadPersistentStore() {
+        if (!config.enablePersistentChatStorage) {
+            return;
+        }
+
+        synchronized (PERSISTENT_STORE_LOCK) {
+            if (persistentStoreLoadStarted || persistentChatStore != null) {
+                return;
+            }
+            persistentStoreLoadStarted = true;
+        }
+
+        Util.ioPool().execute(() -> {
+            synchronized (PERSISTENT_STORE_LOCK) {
+                if (persistentChatStore == null) {
+                    persistentChatStore = loadPersistentStore();
+                }
+            }
+        });
+    }
+
+    public static void handleLevelTransition(ClientLevel currentLevel) {
         if (!config.enableChatHistoryRetention) {
             return;
         }
 
-        Minecraft minecraft = Minecraft.getInstance();
-        String previousSessionKey =
-                previousLevel == null ? null : LevelUtils.getCurrentSessionKey(minecraft, previousLevel);
-        String currentSessionKey =
-                currentLevel == null ? null : LevelUtils.getCurrentSessionKey(minecraft, currentLevel);
-
-        if (Objects.equals(previousSessionKey, currentSessionKey)) {
-            return;
-        }
-
-        ChatComponent chat = minecraft.gui.getChat();
-        clearChat(chat);
-
+        // Mirror vanilla's session separation: chat lifetime follows the connection, not
+        // the level. A level teardown alone (currentLevel == null) is not a session
+        // boundary — during an in-connection reconfiguration (e.g. a Velocity backend
+        // switch) vanilla stores the chat state and restores it on the next play phase.
         if (currentLevel == null) {
             return;
         }
 
-        String sessionKey = currentSessionKey;
+        Minecraft minecraft = Minecraft.getInstance();
+        String sessionKey = LevelUtils.getCurrentSessionKey(minecraft, currentLevel);
+        if (!sessionEnded && Objects.equals(sessionKey, activeSessionKey)) {
+            return;
+        }
+
+        activeSessionKey = sessionKey;
+        sessionEnded = false;
+
+        ChatComponent chat = minecraft.gui.getChat();
+        clearChat(chat);
+        historyBoundary = HistoryBoundary.none();
+
         RuntimeChatState runtimeState = RUNTIME_STATES.get(sessionKey);
         if (runtimeState != null) {
             restoreRuntimeState(chat, runtimeState);
@@ -99,27 +147,6 @@ public final class ChatHistoryManager {
             if (persistentState != null) {
                 restorePersistentState(chat, persistentState);
             }
-        }
-    }
-
-    private static void displaySeparator(ChatComponent chat, String separator) {
-        if (restoringChat) {
-            return;
-        }
-
-        if (separator.isBlank()) {
-            return;
-        }
-
-        separator = separator.replace('&', '§');
-
-        restoringChat = true;
-        try {
-            for (String line : separator.split("\n", -1)) {
-                chat.addClientSystemMessage(Component.literal(SEPARATOR_MARKER + line));
-            }
-        } finally {
-            restoringChat = false;
         }
     }
 
@@ -137,94 +164,92 @@ public final class ChatHistoryManager {
         PersistentChatStore store = getPersistentStore();
         synchronized (PERSISTENT_STORE_LOCK) {
             store.sessions.put(sessionKey, PersistentChatState.from(state, sessionName, disconnectTime));
+            evictExcessSessions(store, sessionKey);
         }
         savePersistentStoreAsync();
     }
 
     private static void restoreRuntimeState(ChatComponent chat, RuntimeChatState runtimeState) {
-        if (isStateEmpty(runtimeState.state())) {
+        ChatComponent.State state = withoutLegacyLines(runtimeState.state());
+        if (isStateEmpty(state)) {
             return;
         }
 
-        restoringChat = true;
-        try {
-            chat.restoreState(runtimeState.state());
-        } finally {
-            restoringChat = false;
-        }
-
-        displaySeparator(chat, formatSeparator(runtimeState.sessionName(), runtimeState.disconnectTime()));
+        chat.restoreState(state);
+        captureBoundary(
+                ((ChatComponentStateAccessor) state).better_client$getMessages(), runtimeState.disconnectTime());
     }
 
     private static void restorePersistentState(ChatComponent chat, PersistentChatState persistentState) {
-        if ((persistentState.messages == null || persistentState.messages.isEmpty())
-                && (persistentState.recentChat == null || persistentState.recentChat.isEmpty())) {
+        List<GuiMessage> deserializedMessages = deserializeMessages(persistentState.messages);
+        int tickOffset = persistedMessageTickOffset(deserializedMessages);
+        List<GuiMessage> restoredMessages = rebasePersistedMessageTimes(deserializedMessages, tickOffset);
+        boolean noHistory = persistentState.recentChat == null || persistentState.recentChat.isEmpty();
+        boolean noDeletions =
+                persistentState.delayedMessageDeletions == null || persistentState.delayedMessageDeletions.isEmpty();
+        if (restoredMessages.isEmpty() && noHistory && noDeletions) {
             return;
         }
 
-        restoringChat = true;
-        try {
-            List<GuiMessage> restoredMessages =
-                    rebasePersistedMessageTimes(deserializeMessages(persistentState.messages));
-            ChatComponent.State restoredState = new ChatComponent.State(
-                    restoredMessages,
-                    persistentState.recentChat == null ? List.of() : List.copyOf(persistentState.recentChat),
-                    List.of());
-            chat.restoreState(restoredState);
-        } finally {
-            restoringChat = false;
-        }
-
-        displaySeparator(
-                chat,
-                formatSeparator(
-                        persistentState.sessionName, Instant.ofEpochMilli(persistentState.lastDisconnectEpochMillis)));
+        chat.restoreState(new ChatComponent.State(
+                restoredMessages,
+                persistentState.recentChat == null ? List.of() : List.copyOf(persistentState.recentChat),
+                rebaseDelayedDeletions(persistentState.delayedMessageDeletions, tickOffset)));
+        captureBoundary(restoredMessages, Instant.ofEpochMilli(persistentState.lastDisconnectEpochMillis));
     }
 
-    private static String formatSeparator(String sessionName, Instant disconnectTime) {
-        String template = config.chatHistorySeparatorTemplate == null ? "" : config.chatHistorySeparatorTemplate;
-        String normalizedTemplate = template.replace("\\n", "\n");
-        return FormatUtils.format(
-                normalizedTemplate,
-                Map.of(
-                        "session_name", sessionName,
-                        "session_key", LevelUtils.getCurrentSessionKey(),
-                        "disconnect_time", TIME_FORMATTER.format(disconnectTime.atZone(ZoneId.systemDefault())),
-                        "disconnect_date", DATE_FORMATTER.format(disconnectTime.atZone(ZoneId.systemDefault())),
-                        "disconnect_datetime",
-                        DATE_TIME_FORMATTER.format(disconnectTime.atZone(ZoneId.systemDefault())),
-                        "last_disconnect_time", TIME_FORMATTER.format(disconnectTime.atZone(ZoneId.systemDefault())),
-                        "last_disconnect_date", DATE_FORMATTER.format(disconnectTime.atZone(ZoneId.systemDefault())),
-                        "last_disconnect_datetime",
-                        DATE_TIME_FORMATTER.format(disconnectTime.atZone(ZoneId.systemDefault()))));
+    private static void captureBoundary(List<GuiMessage> realMessages, Instant disconnectTime) {
+        if (realMessages == null || realMessages.isEmpty()) {
+            historyBoundary = HistoryBoundary.none();
+            return;
+        }
+        historyBoundary = HistoryBoundary.restore(realMessages, disconnectTime);
     }
 
     private static boolean isStateEmpty(ChatComponent.State state) {
         ChatComponentStateAccessor accessor = (ChatComponentStateAccessor) state;
+        List<ChatComponent.DelayedMessageDeletion> deletions = accessor.better_client$getDelayedMessageDeletions();
         return accessor.better_client$getMessages().isEmpty()
-                && accessor.better_client$getHistory().isEmpty();
+                && accessor.better_client$getHistory().isEmpty()
+                && (deletions == null || deletions.isEmpty());
     }
 
     private static ChatComponent.State sanitizeState(ChatComponent.State state) {
-        if (!config.cleanRestoredChatSeparatorsOnSave) {
-            return state;
-        }
-
-        ChatComponentStateAccessor accessor = (ChatComponentStateAccessor) state;
-        List<GuiMessage> filteredMessages = accessor.better_client$getMessages().stream()
-                .filter(message -> !isSeparatorMessage(message))
-                .toList();
-        return new ChatComponent.State(filteredMessages, List.copyOf(accessor.better_client$getHistory()), List.of());
+        return withoutLegacyLines(state);
     }
 
-    private static List<GuiMessage> rebasePersistedMessageTimes(List<GuiMessage> messages) {
+    private static ChatComponent.State withoutLegacyLines(ChatComponent.State state) {
+        ChatComponentStateAccessor accessor = (ChatComponentStateAccessor) state;
+        List<GuiMessage> filteredMessages =
+                HistoryBoundary.omitLegacyLines(accessor.better_client$getMessages(), ChatHistoryManager::plainText);
+        List<ChatComponent.DelayedMessageDeletion> deletions = accessor.better_client$getDelayedMessageDeletions();
+        return new ChatComponent.State(
+                filteredMessages,
+                List.copyOf(accessor.better_client$getHistory()),
+                deletions == null ? List.of() : List.copyOf(deletions));
+    }
+
+    private static String plainText(GuiMessage message) {
+        if (message == null || message.content() == null) {
+            return null;
+        }
+        return message.content().getString();
+    }
+
+    private static int persistedMessageTickOffset(List<GuiMessage> messages) {
+        int currentGuiTicks = Minecraft.getInstance().gui.getGuiTicks();
+        if (messages == null || messages.isEmpty()) {
+            return 0;
+        }
+
+        int newestAddedTime = messages.stream().mapToInt(GuiMessage::addedTime).max().orElse(currentGuiTicks);
+        return currentGuiTicks - newestAddedTime;
+    }
+
+    private static List<GuiMessage> rebasePersistedMessageTimes(List<GuiMessage> messages, int tickOffset) {
         if (messages.isEmpty()) {
             return List.of();
         }
-
-        int currentGuiTicks = Minecraft.getInstance().gui.getGuiTicks();
-        int newestAddedTime = messages.stream().mapToInt(GuiMessage::addedTime).max().orElse(currentGuiTicks);
-        int tickOffset = currentGuiTicks - newestAddedTime;
 
         List<GuiMessage> rebasedMessages = new ArrayList<>(messages.size());
         for (GuiMessage message : messages) {
@@ -240,12 +265,28 @@ public final class ChatHistoryManager {
         return rebasedMessages;
     }
 
-    private static boolean isSeparatorMessage(GuiMessage message) {
-        if (message == null || message.content() == null) {
-            return false;
+    private static List<ChatComponent.DelayedMessageDeletion> rebaseDelayedDeletions(
+            List<PersistentDelayedDeletion> storedDeletions, int tickOffset) {
+        if (storedDeletions == null || storedDeletions.isEmpty()) {
+            return List.of();
         }
 
-        return message.content().getString().startsWith(SEPARATOR_MARKER);
+        List<ChatComponent.DelayedMessageDeletion> restored = new ArrayList<>();
+        for (PersistentDelayedDeletion storedDeletion : storedDeletions) {
+            if (storedDeletion == null) {
+                continue;
+            }
+
+            MessageSignature signature = decodeSignature(storedDeletion.signature);
+            if (signature == null) {
+                continue;
+            }
+
+            restored.add(DelayedMessageDeletionAccessor.better_client$create(
+                    signature, Math.max(0, storedDeletion.deletableAfter + tickOffset)));
+        }
+
+        return List.copyOf(restored);
     }
 
     private static void clearChat(ChatComponent chat) {
@@ -264,22 +305,115 @@ public final class ChatHistoryManager {
             }
 
             persistentChatStore = loadPersistentStore();
+            persistentStoreLoadStarted = true;
             return persistentChatStore;
         }
     }
 
     private static PersistentChatStore loadPersistentStore() {
+        restoreBackupIfLiveMissing();
+        return readPersistentStore(true);
+    }
+
+    private static PersistentChatStore readPersistentStore(boolean restoreBackupOnFailure) {
         if (Files.notExists(CHAT_HISTORY_PATH)) {
             return new PersistentChatStore();
         }
 
+        JsonObject root;
         try (Reader reader = Files.newBufferedReader(CHAT_HISTORY_PATH, StandardCharsets.UTF_8)) {
-            JsonObject root = JsonUtils.GSON.fromJson(reader, JsonObject.class);
-            return deserializeStore(root);
+            root = JsonUtils.GSON.fromJson(reader, JsonObject.class);
         } catch (IOException | JsonParseException e) {
-            LOGGER.error("[BetterClient] Failed to load chat history data", e);
+            LOGGER.error("[BetterClient] Failed to load chat history data, quarantining it", e);
+            return recoverUnreadableStore(restoreBackupOnFailure);
+        }
+
+        if (root == null || getAsInt(root, "version", 0) != STORE_FORMAT_VERSION) {
+            LOGGER.warn("[BetterClient] Quarantining chat history data with unsupported format");
+            return recoverUnreadableStore(restoreBackupOnFailure);
+        }
+
+        PersistentChatStore store = deserializeStore(root);
+        evictExcessSessions(store, null);
+        return store;
+    }
+
+    private static void evictExcessSessions(PersistentChatStore store, String protectedSessionKey) {
+        if (store == null) {
+            return;
+        }
+
+        while (store.sessions.size() > MAX_PERSISTED_SESSIONS) {
+            String oldestKey = null;
+            long oldestDisconnect = Long.MAX_VALUE;
+            for (Map.Entry<String, PersistentChatState> entry : store.sessions.entrySet()) {
+                if (entry.getKey().equals(protectedSessionKey)) {
+                    continue;
+                }
+
+                PersistentChatState state = entry.getValue();
+                long disconnectTime = state == null ? Long.MIN_VALUE : state.lastDisconnectEpochMillis;
+                if (oldestKey == null || disconnectTime < oldestDisconnect) {
+                    oldestDisconnect = disconnectTime;
+                    oldestKey = entry.getKey();
+                }
+            }
+
+            if (oldestKey == null) {
+                return;
+            }
+
+            store.sessions.remove(oldestKey);
+        }
+    }
+
+    private static PersistentChatStore recoverUnreadableStore(boolean restoreBackupOnFailure) {
+        quarantineUnreadableStore(restoreBackupOnFailure);
+        if (!restoreBackupOnFailure || Files.notExists(CHAT_HISTORY_PATH)) {
             return new PersistentChatStore();
         }
+
+        return readPersistentStore(false);
+    }
+
+    private static void restoreBackupIfLiveMissing() {
+        if (Files.exists(CHAT_HISTORY_PATH) || Files.notExists(CHAT_HISTORY_BACKUP_PATH)) {
+            return;
+        }
+
+        try {
+            moveSameDirectory(CHAT_HISTORY_BACKUP_PATH, CHAT_HISTORY_PATH);
+            LOGGER.warn("[BetterClient] Restored chat history from backup");
+        } catch (IOException e) {
+            LOGGER.error("[BetterClient] Failed to restore chat history backup", e);
+        }
+    }
+
+    private static void quarantineUnreadableStore(boolean restoreBackup) {
+        try {
+            if (Files.exists(CHAT_HISTORY_PATH)) {
+                Path corruptPath = corruptStorePath();
+                moveSameDirectory(CHAT_HISTORY_PATH, corruptPath);
+                LOGGER.warn("[BetterClient] Moved unreadable chat history to {}", corruptPath.getFileName());
+            }
+
+            if (restoreBackup && Files.exists(CHAT_HISTORY_BACKUP_PATH) && Files.notExists(CHAT_HISTORY_PATH)) {
+                moveSameDirectory(CHAT_HISTORY_BACKUP_PATH, CHAT_HISTORY_PATH);
+            }
+        } catch (IOException e) {
+            LOGGER.error("[BetterClient] Failed to quarantine unreadable chat history file", e);
+        }
+    }
+
+    private static Path corruptStorePath() {
+        long millis = System.currentTimeMillis();
+        Path candidate = CHAT_HISTORY_PATH.resolveSibling("chat_history.corrupt-" + millis + ".json");
+        int extra = 1;
+        while (Files.exists(candidate)) {
+            candidate = CHAT_HISTORY_PATH.resolveSibling("chat_history.corrupt-" + millis + "-" + extra + ".json");
+            extra++;
+        }
+        return candidate;
     }
 
     private static void savePersistentStoreAsync() {
@@ -293,20 +427,33 @@ public final class ChatHistoryManager {
 
         Util.ioPool().execute(() -> {
             while (true) {
-                PersistentChatStore snapshot;
                 synchronized (PERSISTENT_STORE_LOCK) {
-                    if (!persistentStoreSaveDirty) {
+                    if (!persistentStoreSaveDirty || persistentChatStore == null) {
                         persistentStoreSaveScheduled = false;
                         return;
                     }
-
-                    persistentStoreSaveDirty = false;
-                    snapshot = copyStore(persistentChatStore);
                 }
 
-                writePersistentStore(snapshot);
+                flushPersistentStore();
             }
         });
+    }
+
+    // Snapshot under PERSISTENT_STORE_LOCK while serializing writes with PERSISTENT_WRITE_LOCK
+    // so an older async snapshot cannot overwrite a newer flush and readers are not blocked on disk I/O.
+    private static void flushPersistentStore() {
+        synchronized (PERSISTENT_WRITE_LOCK) {
+            PersistentChatStore snapshot;
+            synchronized (PERSISTENT_STORE_LOCK) {
+                if (persistentChatStore == null) {
+                    return;
+                }
+
+                snapshot = copyStore(persistentChatStore);
+                persistentStoreSaveDirty = false;
+            }
+            writePersistentStore(snapshot);
+        }
     }
 
     private static void writePersistentStore(PersistentChatStore store) {
@@ -316,9 +463,28 @@ public final class ChatHistoryManager {
                 Files.createDirectories(basePath);
             }
 
-            Files.writeString(CHAT_HISTORY_PATH, JsonUtils.GSON.toJson(serializeStore(store)), StandardCharsets.UTF_8);
+            Files.writeString(
+                    CHAT_HISTORY_TEMP_PATH,
+                    JsonUtils.GSON.toJson(serializeStore(store)),
+                    StandardCharsets.UTF_8);
+            if (Files.exists(CHAT_HISTORY_PATH)) {
+                Files.deleteIfExists(CHAT_HISTORY_BACKUP_PATH);
+                moveSameDirectory(CHAT_HISTORY_PATH, CHAT_HISTORY_BACKUP_PATH);
+            }
+
+            moveSameDirectory(CHAT_HISTORY_TEMP_PATH, CHAT_HISTORY_PATH);
+            Files.deleteIfExists(CHAT_HISTORY_BACKUP_PATH);
         } catch (IOException e) {
             LOGGER.error("[BetterClient] Failed to save chat history data", e);
+        }
+    }
+
+    // Same-directory rename is the atomic step. ATOMIC_MOVE is not implemented on every file system.
+    private static void moveSameDirectory(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(source, target);
         }
     }
 
@@ -340,6 +506,26 @@ public final class ChatHistoryManager {
         copy.lastDisconnectEpochMillis = state.lastDisconnectEpochMillis;
         copy.messages = copyMessages(state.messages);
         copy.recentChat = state.recentChat == null ? null : new ArrayList<>(state.recentChat);
+        copy.delayedMessageDeletions = copyDelayedDeletions(state.delayedMessageDeletions);
+        return copy;
+    }
+
+    private static List<PersistentDelayedDeletion> copyDelayedDeletions(List<PersistentDelayedDeletion> deletions) {
+        if (deletions == null) {
+            return null;
+        }
+
+        List<PersistentDelayedDeletion> copy = new ArrayList<>(deletions.size());
+        for (PersistentDelayedDeletion deletion : deletions) {
+            if (deletion == null) {
+                continue;
+            }
+
+            PersistentDelayedDeletion copied = new PersistentDelayedDeletion();
+            copied.signature = deletion.signature == null ? null : deletion.signature.deepCopy();
+            copied.deletableAfter = deletion.deletableAfter;
+            copy.add(copied);
+        }
         return copy;
     }
 
@@ -386,6 +572,7 @@ public final class ChatHistoryManager {
         private long lastDisconnectEpochMillis;
         private List<PersistentChatMessage> messages;
         private List<String> recentChat;
+        private List<PersistentDelayedDeletion> delayedMessageDeletions;
 
         private static PersistentChatState from(ChatComponent.State state, String sessionName, Instant disconnectTime) {
             ChatComponentStateAccessor accessor = (ChatComponentStateAccessor) state;
@@ -401,8 +588,28 @@ public final class ChatHistoryManager {
                 }
             }
             persistentState.recentChat = new ArrayList<>(accessor.better_client$getHistory());
+            persistentState.delayedMessageDeletions = new ArrayList<>();
+            List<ChatComponent.DelayedMessageDeletion> deletions = accessor.better_client$getDelayedMessageDeletions();
+            if (deletions != null) {
+                for (ChatComponent.DelayedMessageDeletion deletion : deletions) {
+                    if (deletion == null) {
+                        continue;
+                    }
+
+                    DelayedMessageDeletionAccessor delayed = (DelayedMessageDeletionAccessor) (Object) deletion;
+                    PersistentDelayedDeletion stored = new PersistentDelayedDeletion();
+                    stored.signature = encodeSignature(delayed.better_client$getSignature());
+                    stored.deletableAfter = delayed.better_client$getDeletableAfter();
+                    persistentState.delayedMessageDeletions.add(stored);
+                }
+            }
             return persistentState;
         }
+    }
+
+    private static final class PersistentDelayedDeletion {
+        private JsonElement signature;
+        private int deletableAfter;
     }
 
     private static final class PersistentChatMessage {
@@ -445,11 +652,13 @@ public final class ChatHistoryManager {
         state.lastDisconnectEpochMillis = getAsLong(json, "lastDisconnectEpochMillis", 0L);
         state.messages = deserializeMessages(json.get("messages"));
         state.recentChat = deserializeStringList(json.get("recentChat"));
+        state.delayedMessageDeletions = deserializeDelayedDeletions(json.get("delayedMessageDeletions"));
         return state;
     }
 
     private static JsonObject serializeStore(PersistentChatStore store) {
         JsonObject root = new JsonObject();
+        root.addProperty("version", STORE_FORMAT_VERSION);
         JsonObject sessions = new JsonObject();
         for (Map.Entry<String, PersistentChatState> entry : store.sessions.entrySet()) {
             sessions.add(entry.getKey(), serializeState(entry.getValue()));
@@ -464,7 +673,49 @@ public final class ChatHistoryManager {
         json.addProperty("lastDisconnectEpochMillis", state.lastDisconnectEpochMillis);
         json.add("messages", serializeMessages(state.messages));
         json.add("recentChat", serializeStringList(state.recentChat));
+        if (state.delayedMessageDeletions != null && !state.delayedMessageDeletions.isEmpty()) {
+            json.add("delayedMessageDeletions", serializeDelayedDeletions(state.delayedMessageDeletions));
+        }
         return json;
+    }
+
+    private static JsonArray serializeDelayedDeletions(List<PersistentDelayedDeletion> deletions) {
+        JsonArray array = new JsonArray();
+        if (deletions == null) {
+            return array;
+        }
+
+        for (PersistentDelayedDeletion deletion : deletions) {
+            if (deletion == null) {
+                continue;
+            }
+
+            JsonObject json = new JsonObject();
+            json.add("signature", deletion.signature == null ? JsonNull.INSTANCE : deletion.signature);
+            json.addProperty("deletableAfter", deletion.deletableAfter);
+            array.add(json);
+        }
+        return array;
+    }
+
+    private static List<PersistentDelayedDeletion> deserializeDelayedDeletions(JsonElement element) {
+        List<PersistentDelayedDeletion> deletions = new ArrayList<>();
+        if (element == null || element.isJsonNull() || !element.isJsonArray()) {
+            return deletions;
+        }
+
+        for (JsonElement entry : element.getAsJsonArray()) {
+            if (!entry.isJsonObject()) {
+                continue;
+            }
+
+            JsonObject json = entry.getAsJsonObject();
+            PersistentDelayedDeletion deletion = new PersistentDelayedDeletion();
+            deletion.signature = json.has("signature") ? json.get("signature") : JsonNull.INSTANCE;
+            deletion.deletableAfter = getAsInt(json, "deletableAfter", 0);
+            deletions.add(deletion);
+        }
+        return deletions;
     }
 
     private static JsonArray serializeMessages(List<PersistentChatMessage> messages) {
@@ -495,15 +746,6 @@ public final class ChatHistoryManager {
         }
 
         for (JsonElement entry : element.getAsJsonArray()) {
-            if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
-                PersistentChatMessage migrated = new PersistentChatMessage();
-                migrated.content = encodeComponent(Component.literal(entry.getAsString()));
-                migrated.signature = JsonNull.INSTANCE;
-                migrated.tag = null;
-                messages.add(migrated);
-                continue;
-            }
-
             if (!entry.isJsonObject()) {
                 continue;
             }
@@ -519,23 +761,6 @@ public final class ChatHistoryManager {
         }
 
         return messages;
-    }
-
-    private static JsonElement serializeTag(PersistentGuiMessageTag tag) {
-        if (tag == null) {
-            return JsonNull.INSTANCE;
-        }
-
-        JsonObject json = new JsonObject();
-        json.addProperty("indicatorColor", tag.indicatorColor);
-        if (tag.icon != null) {
-            json.addProperty("icon", tag.icon);
-        }
-        json.add("text", tag.text == null ? JsonNull.INSTANCE : tag.text);
-        if (tag.logTag != null) {
-            json.addProperty("logTag", tag.logTag);
-        }
-        return json;
     }
 
     private static PersistentGuiMessageTag deserializeTag(JsonElement element) {
@@ -584,16 +809,13 @@ public final class ChatHistoryManager {
             return null;
         }
 
-        if (config.cleanRestoredChatSeparatorsOnSave && isSeparatorMessage(guiMessage)) {
+        if (HistoryBoundary.isLegacyLine(plainText(guiMessage))) {
             return null;
         }
 
         PersistentChatMessage message = new PersistentChatMessage();
         message.addedTime = guiMessage.addedTime();
         Component content = guiMessage.content();
-        if (content == null) {
-            return null;
-        }
 
         message.content = encodeComponent(content);
         message.signature = encodeSignature(guiMessage.signature());
@@ -658,7 +880,7 @@ public final class ChatHistoryManager {
             }
         }
 
-        return messages;
+        return HistoryBoundary.omitLegacyLines(messages, ChatHistoryManager::plainText);
     }
 
     private static GuiMessage deserializeMessage(PersistentChatMessage storedMessage) {
@@ -737,7 +959,7 @@ public final class ChatHistoryManager {
 
         try {
             return new MessageSignature(Base64.getDecoder().decode(bytes));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             LOGGER.error("[BetterClient] Failed to decode chat signature", e);
             return null;
         }

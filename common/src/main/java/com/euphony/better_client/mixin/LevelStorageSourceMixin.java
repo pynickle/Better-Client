@@ -1,6 +1,7 @@
 package com.euphony.better_client.mixin;
 
 import com.euphony.better_client.api.IHasPlayTime;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Dynamic;
@@ -12,10 +13,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static com.euphony.better_client.BetterClient.config;
@@ -23,7 +24,7 @@ import static com.euphony.better_client.BetterClient.config;
 @Mixin(LevelStorageSource.class)
 public class LevelStorageSourceMixin {
     @Inject(at = @At("RETURN"), method = "makeLevelSummary")
-    public void onMakeLevelSummary(
+    private void better_client$onMakeLevelSummary(
             Dynamic<?> dataTag,
             LevelStorageSource.LevelDirectory levelDirectory,
             boolean locked,
@@ -41,21 +42,24 @@ public class LevelStorageSourceMixin {
         File[] files = dir.listFiles((_, name) -> name.endsWith(".json"));
         if (files == null || files.length == 0) return;
 
-        int totalTicks = 0;
+        long totalTicks = 0L;
         for (File file : files) {
-            try (Reader reader = new BufferedReader(new FileReader(file))) {
-                JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-                JsonObject custom = root.getAsJsonObject("stats").getAsJsonObject("minecraft:custom");
-                if (custom.has("minecraft:play_time")) {
-                    totalTicks += custom.get("minecraft:play_time").getAsInt();
+            try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+                JsonElement parsed = JsonParser.parseReader(reader);
+                if (parsed == null || !parsed.isJsonObject()) continue;
+                JsonObject stats = parsed.getAsJsonObject().getAsJsonObject("stats");
+                if (stats == null) continue;
+                JsonObject custom = stats.getAsJsonObject("minecraft:custom");
+                if (custom != null && custom.has("minecraft:play_time")) {
+                    totalTicks += Math.max(0L, custom.get("minecraft:play_time").getAsLong());
                 }
             } catch (Exception ignored) {
-                // 忽略损坏的统计文件
+                // Ignore malformed statistics files.
             }
         }
 
-        if (totalTicks > 0) {
-            playTimeSummary.better_client$setPlayTimeTicks(totalTicks);
+        if (totalTicks > 0L) {
+            playTimeSummary.better_client$setPlayTimeTicks((int) Math.min(Integer.MAX_VALUE, totalTicks));
         }
     }
 }

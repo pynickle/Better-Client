@@ -1,5 +1,6 @@
 package com.euphony.better_client.config.screen;
 
+import com.euphony.better_client.config.Config;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineEditBox;
@@ -11,6 +12,8 @@ import static com.euphony.better_client.BetterClient.config;
 import static com.euphony.better_client.config.Config.DEFAULTS;
 
 public class ChatSeparatorTemplateScreen extends Screen {
+    private static final Component DESCRIPTION = Component.translatable("text.better_client.chat_separator.desc");
+
     private final Screen parent;
     private MultiLineEditBox editor;
 
@@ -23,17 +26,20 @@ public class ChatSeparatorTemplateScreen extends Screen {
     protected void init() {
         super.init();
 
-        int editorWidth = this.width - 40;
-        int editorHeight = this.height - 120;
+        int contentWidth = Math.max(120, this.width - 40);
+        int descHeight = this.font.wordWrapHeight(DESCRIPTION, contentWidth);
+        int editorTop = Math.min(this.height - 90, 34 + descHeight + 8);
+        int editorHeight = Math.max(40, this.height - editorTop - 44);
+
         this.editor = MultiLineEditBox.builder()
                 .setX(20)
-                .setY(50)
+                .setY(editorTop)
                 .setPlaceholder(Component.translatable("text.better_client.chat_separator.placeholder"))
                 .setShowBackground(true)
                 .setShowDecorations(true)
                 .build(
                         this.font,
-                        editorWidth,
+                        contentWidth,
                         editorHeight,
                         Component.translatable("text.better_client.chat_separator.title"));
         this.editor.setCharacterLimit(1024);
@@ -57,6 +63,7 @@ public class ChatSeparatorTemplateScreen extends Screen {
 
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> {
                     config.chatHistorySeparatorTemplate = this.editor.getValue();
+                    Config.save();
                     this.minecraft.setScreen(this.parent);
                 })
                 .bounds(this.width / 2 + 2, buttonY, 100, 20)
@@ -72,6 +79,7 @@ public class ChatSeparatorTemplateScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         super.extractRenderState(context, mouseX, mouseY, delta);
 
-        context.centeredText(this.font, this.title, this.width / 2, 18, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, this.width / 2, 14, 0xFFFFFFFF);
+        context.textWithWordWrap(this.font, DESCRIPTION, 20, 30, Math.max(120, this.width - 40), 0xFFA0A0A0, false);
     }
 }

@@ -2,6 +2,7 @@ package com.euphony.better_client.mixin;
 
 import com.euphony.better_client.api.IHasPlayTime;
 import com.euphony.better_client.utils.Utils;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -11,6 +12,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.storage.LevelSummary;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,18 +32,24 @@ public class WorldListEntryMixin {
     @Unique
     private static final Identifier WORLD_PLAY_TIME_ICON = Utils.prefix("textures/gui/world_play_time.png");
 
+    @Unique
+    private Component better_client$cachedPlayTimeText;
+
+    @Unique
+    private int better_client$cachedPlayTimeTicks = Integer.MIN_VALUE;
+
     @Shadow
     @Final
     private LevelSummary summary;
 
-    @Redirect(
+    @ModifyExpressionValue(
             method = "getNarration",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/LevelSummary;isExperimental()Z"))
-    private boolean disableExperimentalWarning(LevelSummary instance) {
-        if (config.enableNoExperimentalWarning && !config.enableExperimentalDisplay) {
+    private boolean better_client$disableExperimentalWarning(boolean original) {
+        if (config.isNoExperimentalWarningEnabled() && !config.enableExperimentalDisplay) {
             return false;
         }
-        return instance.isExperimental();
+        return original;
     }
 
     @Redirect(
@@ -51,8 +59,8 @@ public class WorldListEntryMixin {
                     value = "INVOKE",
                     target =
                             "Lnet/minecraft/world/level/storage/LevelSummary;getInfo()Lnet/minecraft/network/chat/Component;"))
-    private Component modifyInfo(LevelSummary levelSummary) {
-        if (config.enableNoExperimentalWarning && !config.enableExperimentalDisplay) {
+    private Component better_client$modifyInfo(LevelSummary levelSummary) {
+        if (config.isNoExperimentalWarningEnabled() && !config.enableExperimentalDisplay) {
             if (levelSummary.info == null) {
                 levelSummary.info = this.better_client$createInfo(levelSummary);
             }
@@ -98,7 +106,7 @@ public class WorldListEntryMixin {
     }
 
     @Inject(at = @At("TAIL"), method = "extractContent")
-    public void extractContent(
+    private void better_client$extractPlayTime(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a, CallbackInfo ci) {
         if (!config.enableWorldPlayTime) return;
 
@@ -106,10 +114,14 @@ public class WorldListEntryMixin {
         int ticks = hasPlayTime.better_client$getPlayTimeTicks();
         if (ticks <= 0) return;
 
-        // 将 tick 转换为小时（保留 1 位小数）
-        double hours = ticks / 72000.0; // 20 ticks * 3600 seconds
-        String hourText = hours >= 100.0 ? String.valueOf((int) hours) : String.format(Locale.US, "%.1f", hours);
-        Component component = Component.translatable("message.world_play_time", Component.literal(hourText));
+        if (this.better_client$cachedPlayTimeText == null || this.better_client$cachedPlayTimeTicks != ticks) {
+            double hours = ticks / 72000.0;
+            String hourText = hours >= 100.0 ? String.valueOf((int) hours) : String.format(Locale.US, "%.1f", hours);
+            this.better_client$cachedPlayTimeText =
+                    Component.translatable("message.world_play_time", Component.literal(hourText));
+            this.better_client$cachedPlayTimeTicks = ticks;
+        }
+        Component component = this.better_client$cachedPlayTimeText;
 
         Minecraft mc = Minecraft.getInstance();
         int textWidth = mc.font.width(component);
@@ -121,8 +133,8 @@ public class WorldListEntryMixin {
         int totalWidth = iconSize + spacing + textWidth;
         int renderX = entry.getContentX() + entry.getContentWidth() - totalWidth - 4;
         int renderY = entry.getContentY();
+        int color = ARGB.opaque(config.worldPlayTimeColor);
 
-        // 绘制图标
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
                 WORLD_PLAY_TIME_ICON,
@@ -134,8 +146,7 @@ public class WorldListEntryMixin {
                 iconSize,
                 iconSize,
                 iconSize,
-                config.worldPlayTimeColor);
-        // 绘制文字
-        graphics.text(mc.font, component, renderX + iconSize + spacing, renderY + 1, config.worldPlayTimeColor, false);
+                color);
+        graphics.text(mc.font, component, renderX + iconSize + spacing, renderY + 1, color, false);
     }
 }

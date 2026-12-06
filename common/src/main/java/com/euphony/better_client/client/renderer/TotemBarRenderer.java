@@ -1,7 +1,6 @@
 package com.euphony.better_client.client.renderer;
 
 import com.euphony.better_client.config.option.TotemBarRenderMode;
-import com.euphony.better_client.platform.Platform;
 import com.euphony.better_client.utils.Utils;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -56,10 +55,10 @@ public class TotemBarRenderer {
         int xOffset = 91;
 
         int step = iconSize + xSpace;
-        int total = Math.min(totInventory, 10);
-        if (config.totemBarRenderMode == TotemBarRenderMode.INVENTORY_ONLY) {
-            total = total - hand;
-        }
+        int available = config.totemBarRenderMode == TotemBarRenderMode.INVENTORY_ONLY
+                ? totInventory - hand
+                : totInventory;
+        int total = Math.min(available, 10);
         if (total <= 0) return;
 
         Minecraft client = Minecraft.getInstance();
@@ -94,17 +93,23 @@ public class TotemBarRenderer {
 
         var vehicle = client.player.getVehicle();
         if (vehicle instanceof LivingEntity mount) {
-            float hp = mount.getMaxHealth();
-            if (hp > 0f) {
-                if (hp > 20f) {
-                    int extraLines = (int) Math.ceil((hp - 20f) / 20f);
-                    offset += extraLines * spacing;
-                }
-                if (Platform.isModLoaded("bettermounthud")) {
+            int hearts = getVehicleHearts(mount);
+            if (hearts > 0) {
+                // Match vanilla vehicle-health row wrapping when reserving vertical space.
+                int extraRows = (int) Math.ceil(hearts / 10.0) - 1;
+                offset += extraRows * spacing;
+                // Mounted food bars add a right-side row when supplied here or by compatible mods.
+                if (config.isFoodBarWhileMountedEnabled() || config.isMountedFoodBarModLoaded()) {
                     offset += spacing;
                 }
             }
         }
         return offset;
+    }
+
+    /** Mirrors {@code Hud#getVehicleMaxHearts} for HUD alignment. */
+    private static int getVehicleHearts(LivingEntity mount) {
+        if (!mount.showVehicleHealth()) return 0;
+        return Math.min((int) (mount.getMaxHealth() + 0.5f) / 2, 30);
     }
 }

@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import static com.euphony.better_client.BetterClient.config;
 
 @Mixin(TrialSpawnerRenderer.class)
-public class TrailSpawnerRendererMixin {
+public class TrialSpawnerRendererMixin {
     @Shadow
     @Final
     private EntityRenderDispatcher entityRenderer;
@@ -30,25 +30,23 @@ public class TrailSpawnerRendererMixin {
             method =
                     "submit(Lnet/minecraft/client/renderer/blockentity/state/SpawnerRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
             at = @At("RETURN"))
-    public void onRender(
+    private void better_client$onRender(
             SpawnerRenderState state,
             PoseStack poseStack,
             SubmitNodeCollector submitNodeCollector,
             CameraRenderState camera,
             CallbackInfo ci) {
+        if (!config.enableTrialSpawnerTimer) return;
 
         Minecraft minecraft = Minecraft.getInstance();
         Level level = minecraft.level;
-
         if (level == null) return;
 
         BlockPos pos = state.blockPos;
-
-        // 绘制计时器（如果存在）
-        TrialSpawnerTimerRenderer.drawTimer(level, pos, poseStack, submitNodeCollector, entityRenderer.camera);
-
         if (config.highSensitivityMode) {
-            TimerHandler.onSpawnerStateUpdate(level, pos, null);
+            TimerHandler.onSpawnerBlockUpdate(level, pos, level.getBlockState(pos));
         }
+
+        TrialSpawnerTimerRenderer.drawTimer(level, pos, poseStack, submitNodeCollector, entityRenderer.camera);
     }
 }

@@ -37,7 +37,10 @@ public class CompassTooltipEvent {
         LodestoneTracker lodestoneTracker = itemStack.get(DataComponents.LODESTONE_TRACKER);
 
         Level level = Minecraft.getInstance().level;
-        if (lodestoneTracker != null && lodestoneTracker.target().isPresent() && config.enableLodestoneTooltip) {
+        if (lodestoneTracker != null) {
+            if (!config.enableLodestoneTooltip) {
+                return;
+            }
             lodestoneTracker.target().ifPresent(pos -> {
                 Identifier location = pos.dimension().identifier();
 
@@ -57,10 +60,9 @@ public class CompassTooltipEvent {
         if (!config.enableNormalCompassTooltip) return;
 
         if (level != null) {
-            GlobalPos spawnPosition =
-                    GlobalPos.of(level.dimension(), level.getRespawnData().pos());
             components.add(ItemUtils.createTooltip(
-                    "info.better_client.tooltip.compass.spawn_position", getPositionComponent(spawnPosition.pos())));
+                    "info.better_client.tooltip.compass.spawn_position",
+                    getPositionComponent(level.getRespawnData().pos())));
         }
     }
 

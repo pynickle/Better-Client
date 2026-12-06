@@ -37,9 +37,9 @@ public final class ItemUtils {
 
         mutableComponent.withStyle(stack.getRarity().color());
 
-        return createTooltip("[")
+        return Component.literal("[")
+                .withStyle(ChatFormatting.GRAY)
                 .append(mutableComponent)
-                .append(createTooltip("] x"))
-                .append(createTooltip(String.valueOf(stack.getCount())));
+                .append(Component.literal("] x" + stack.getCount()).withStyle(ChatFormatting.GRAY));
     }
 }

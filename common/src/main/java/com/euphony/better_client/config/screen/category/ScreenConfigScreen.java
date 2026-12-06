@@ -2,6 +2,7 @@ package com.euphony.better_client.config.screen.category;
 
 import com.euphony.better_client.config.Config;
 import com.euphony.better_client.config.ConfigUtils;
+import com.euphony.better_client.config.option.AutoAdaptMode;
 import com.euphony.better_client.config.option.PotionBarPos;
 import com.euphony.better_client.config.option.TotemBarRenderMode;
 import com.euphony.better_client.utils.enums.DescComponent;
@@ -18,7 +19,7 @@ import java.util.List;
 
 import static com.euphony.better_client.BetterClient.config;
 import static com.euphony.better_client.config.Config.DEFAULTS;
-import static com.euphony.better_client.config.YACLConfig.CLIENT_CATEGORY;
+import static com.euphony.better_client.config.screen.YACLConfigScreen.CLIENT_CATEGORY;
 
 public class ScreenConfigScreen {
     private static final String BETTER_PING_DISPLAY_GROUP = "better_ping_display";
@@ -30,9 +31,9 @@ public class ScreenConfigScreen {
     private static final String LOWER_SHIELD_GROUP = "lower_shield";
     private static final String TOTEM_BAR_GROUP = "totem_bar";
     private static final String POTION_BAR_GROUP = "potion_bar";
+    private static final String MOUNTED_BARS_GROUP = "mounted_bars";
 
     public static Screen generateScreen(Screen parent) {
-        // Better Ping Display
         Option<Boolean> enableBetterPingDisplayOpt = ConfigUtils.buildBooleanOption(
                 "enableBetterPingDisplay",
                 "screen/better_ping_display",
@@ -46,12 +47,15 @@ public class ScreenConfigScreen {
                 () -> config.enableDefaultPingBars,
                 newVal -> config.enableDefaultPingBars = newVal);
 
-        // Biome Title
-        Option<Boolean> enableBiomeTitleOpt = ConfigUtils.buildBooleanOption(
-                "enableBiomeTitle",
-                DEFAULTS.enableBiomeTitle,
-                () -> config.enableBiomeTitle,
-                newVal -> config.enableBiomeTitle = newVal);
+        Option<AutoAdaptMode> enableBiomeTitleOpt = ConfigUtils.<AutoAdaptMode>getGenericOption("enableBiomeTitle")
+                .binding(
+                        DEFAULTS.enableBiomeTitle,
+                        () -> config.enableBiomeTitle,
+                        newVal -> config.enableBiomeTitle = newVal)
+                .controller(opt -> EnumControllerBuilder.create(opt)
+                        .enumClass(AutoAdaptMode.class)
+                        .formatValue(ConfigUtils.AUTO_ADAPT_MODE_VALUE_FORMATTER))
+                .build();
 
         Option<Boolean> hideInF1Opt = ConfigUtils.buildBooleanOption(
                 "hideInF1", DEFAULTS.hideInF1, () -> config.hideInF1, newVal -> config.hideInF1 = newVal);
@@ -133,7 +137,6 @@ public class ScreenConfigScreen {
                 () -> config.enableFirstEntryOnly,
                 newVal -> config.enableFirstEntryOnly = newVal);
 
-        // Book Scroll
         Option<Boolean> enableBookScrollOpt = ConfigUtils.buildBooleanOption(
                 "enableBookScroll",
                 DEFAULTS.enableBookScroll,
@@ -160,19 +163,22 @@ public class ScreenConfigScreen {
                 () -> config.enableBookSaveConfirmation,
                 newVal -> config.enableBookSaveConfirmation = newVal);
 
-        // No Experimental Warning
-        Option<Boolean> enableNoExperimentalWarningOpt = ConfigUtils.buildBooleanOption(
-                "enableNoExperimentalWarning",
-                DEFAULTS.enableNoExperimentalWarning,
-                () -> config.enableNoExperimentalWarning,
-                newVal -> config.enableNoExperimentalWarning = newVal);
+        Option<AutoAdaptMode> enableNoExperimentalWarningOpt = ConfigUtils.<AutoAdaptMode>getGenericOption(
+                        "enableNoExperimentalWarning")
+                .binding(
+                        DEFAULTS.enableNoExperimentalWarning,
+                        () -> config.enableNoExperimentalWarning,
+                        newVal -> config.enableNoExperimentalWarning = newVal)
+                .controller(opt -> EnumControllerBuilder.create(opt)
+                        .enumClass(AutoAdaptMode.class)
+                        .formatValue(ConfigUtils.AUTO_ADAPT_MODE_VALUE_FORMATTER))
+                .build();
         Option<Boolean> enableExperimentalDisplayOpt = ConfigUtils.buildBooleanOption(
                 "enableExperimentalDisplay",
                 DEFAULTS.enableExperimentalDisplay,
                 () -> config.enableExperimentalDisplay,
                 newVal -> config.enableExperimentalDisplay = newVal);
 
-        // World Play Time
         Option<Boolean> enableWorldPlayTimeOpt = ConfigUtils.buildBooleanOption(
                 "enableWorldPlayTime",
                 DEFAULTS.enableWorldPlayTime,
@@ -186,7 +192,6 @@ public class ScreenConfigScreen {
                 .controller(opt -> ColorControllerBuilder.create(opt).allowAlpha(false))
                 .build();
 
-        // Lower Shield
         Option<Boolean> enableLowerShieldOpt = ConfigUtils.buildBooleanOption(
                 "enableLowerShield",
                 DEFAULTS.enableLowerShield,
@@ -199,7 +204,6 @@ public class ScreenConfigScreen {
                         .step(0.5))
                 .build();
 
-        // Totem Bar
         Option<Boolean> enableTotemBarOpt = ConfigUtils.buildBooleanOption(
                 "enableTotemBar",
                 DEFAULTS.enableTotemBar,
@@ -223,7 +227,6 @@ public class ScreenConfigScreen {
                 .controller(IntegerFieldControllerBuilder::create)
                 .build();
 
-        // Potion Bar
         Option<Boolean> enablePotionBarOpt = ConfigUtils.buildBooleanOption(
                 "enablePotionBar",
                 DEFAULTS.enablePotionBar,
@@ -234,6 +237,13 @@ public class ScreenConfigScreen {
                 DEFAULTS.showVanillaEffectHud,
                 () -> config.showVanillaEffectHud,
                 newVal -> config.showVanillaEffectHud = newVal);
+        Option<Integer> potionBarMaxEffectsOpt = ConfigUtils.<Integer>getGenericOption("potionBarMaxEffects")
+                .binding(
+                        DEFAULTS.potionBarMaxEffects,
+                        () -> config.potionBarMaxEffects,
+                        newVal -> config.potionBarMaxEffects = newVal)
+                .controller(opt -> IntegerFieldControllerBuilder.create(opt).range(0, Integer.MAX_VALUE))
+                .build();
         Option<PotionBarPos> potionBarPosOpt = ConfigUtils.<PotionBarPos>getGenericOption("potionBarPos")
                 .binding(DEFAULTS.potionBarPos, () -> config.potionBarPos, newVal -> config.potionBarPos = newVal)
                 .controller(opt -> EnumControllerBuilder.create(opt)
@@ -253,6 +263,32 @@ public class ScreenConfigScreen {
                         () -> config.potionBarYOffset,
                         newVal -> config.potionBarYOffset = newVal)
                 .controller(IntegerFieldControllerBuilder::create)
+                .build();
+        Option<Boolean> autoAdaptPotionBarYOffsetOpt = ConfigUtils.buildBooleanOption(
+                "autoAdaptPotionBarYOffset",
+                DEFAULTS.autoAdaptPotionBarYOffset,
+                () -> config.autoAdaptPotionBarYOffset,
+                newVal -> config.autoAdaptPotionBarYOffset = newVal);
+
+        Option<AutoAdaptMode> enableFoodBarWhileMountedOpt = ConfigUtils.<AutoAdaptMode>getGenericOption(
+                        "enableFoodBarWhileMounted")
+                .binding(
+                        DEFAULTS.enableFoodBarWhileMounted,
+                        () -> config.enableFoodBarWhileMounted,
+                        newVal -> config.enableFoodBarWhileMounted = newVal)
+                .controller(opt -> EnumControllerBuilder.create(opt)
+                        .enumClass(AutoAdaptMode.class)
+                        .formatValue(ConfigUtils.AUTO_ADAPT_MODE_VALUE_FORMATTER))
+                .build();
+        Option<AutoAdaptMode> enableExperienceBarWhileMountedOpt = ConfigUtils.<AutoAdaptMode>getGenericOption(
+                        "enableExperienceBarWhileMounted")
+                .binding(
+                        DEFAULTS.enableExperienceBarWhileMounted,
+                        () -> config.enableExperienceBarWhileMounted,
+                        newVal -> config.enableExperienceBarWhileMounted = newVal)
+                .controller(opt -> EnumControllerBuilder.create(opt)
+                        .enumClass(AutoAdaptMode.class)
+                        .formatValue(ConfigUtils.AUTO_ADAPT_MODE_VALUE_FORMATTER))
                 .build();
 
         return YetAnotherConfigLib.createBuilder()
@@ -311,9 +347,15 @@ public class ScreenConfigScreen {
                                 .options(List.of(
                                         enablePotionBarOpt,
                                         showVanillaEffectHudOpt,
+                                        potionBarMaxEffectsOpt,
                                         potionBarPosOpt,
                                         potionBarXOffsetOpt,
+                                        autoAdaptPotionBarYOffsetOpt,
                                         potionBarYOffsetOpt))
+                                .build())
+                        .group(OptionGroup.createBuilder()
+                                .name(ConfigUtils.getGroupName(CLIENT_CATEGORY, MOUNTED_BARS_GROUP))
+                                .options(List.of(enableFoodBarWhileMountedOpt, enableExperienceBarWhileMountedOpt))
                                 .build())
                         .build())
                 .save(Config::save)
