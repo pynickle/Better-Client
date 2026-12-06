@@ -31,7 +31,6 @@
     "MerchantScreenMixin",
     "MinecraftMixin",
     "MountedBarsHudMixin",
-    "MultiLineEditBoxMixin",
     "MultiPlayerGameModeMixin",
     "PlayerMixin",
     "PlayerTabOverlayMixin",
