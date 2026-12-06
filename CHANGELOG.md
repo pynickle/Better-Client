@@ -1,3 +1,13 @@
+## [1.11.0](https://github.com/pynickle/Better-Client/compare/v1.10.2...v1.11.0) (2026-12-06)
+
+### ✨ Features
+
+* migrate 26.3 codebase and features to Minecraft 1.21.1 ([6110fbd](https://github.com/pynickle/Better-Client/commit/6110fbd290ba5544492f904115301d544c81cfc3))
+
+### 👷 CI/CD
+
+* **release:** mark Modrinth releases as client_only ([d5dda6c](https://github.com/pynickle/Better-Client/commit/d5dda6cd27b22f72a051455028cfc9d2afbcf7a1))
+
 ## [1.10.2](https://github.com/pynickle/Better-Client/compare/v1.10.1...v1.10.2) (2026-07-18)
 
 ## [1.10.1](https://github.com/pynickle/Better-Client/compare/v1.10.0...v1.10.1) (2026-06-16)
