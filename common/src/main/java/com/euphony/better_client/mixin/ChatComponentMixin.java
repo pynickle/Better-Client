@@ -4,6 +4,8 @@ import com.euphony.better_client.config.Config;
 import com.euphony.better_client.service.ChatHistoryManager;
 import com.euphony.better_client.service.HistoryBoundaryRenderer;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
@@ -16,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -69,7 +70,7 @@ public abstract class ChatComponentMixin {
                     "addRecentChat(Ljava/lang/String;)V"
             },
             at = @At(value = "CONSTANT", args = "intValue=100"))
-    private int moreMessages(int chatMaxMessages) {
+    private int better_client$moreMessages(int chatMaxMessages) {
         if (config.enableLongerChatHistory) {
             return Config.clampChatMaxMessages(config.chatMaxMessages);
         }
@@ -80,7 +81,7 @@ public abstract class ChatComponentMixin {
             at = {@At("HEAD")},
             method = {"clearMessages(Z)V"},
             cancellable = true)
-    public void clear(boolean history, CallbackInfo ci) {
+    private void better_client$clear(boolean history, CallbackInfo ci) {
         if (ChatHistoryManager.shouldCancelVanillaClear(history)) {
             ci.cancel();
         }
@@ -100,7 +101,7 @@ public abstract class ChatComponentMixin {
             method =
                     "extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V",
             constant = @Constant(intValue = 40))
-    private int textBottomOffset(int constant) {
+    private int better_client$textBottomOffset(int constant) {
         return constant + better_client$getOffset();
     }
 
@@ -116,19 +117,23 @@ public abstract class ChatComponentMixin {
                 this.getScale());
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "forEachLine",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/components/ChatComponent$LineConsumer;accept(Lnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)V"))
     private void better_client$shiftHistoryBoundary(
-            ChatComponent.LineConsumer consumer, GuiMessage.Line line, int lineIndex, float alpha) {
+            ChatComponent.LineConsumer consumer,
+            GuiMessage.Line line,
+            int lineIndex,
+            float alpha,
+            Operation<Void> original) {
         int shift = HistoryBoundaryRenderer.shiftFor(lineIndex, this.chatScrollbarPos, this.better_client$historyBoundaryLayout);
         int shifted = lineIndex + shift;
         if (shifted >= this.getLinesPerPage()) {
             return;
         }
-        consumer.accept(line, shifted, alpha);
+        original.call(consumer, line, shifted, alpha);
     }
 
     @Inject(

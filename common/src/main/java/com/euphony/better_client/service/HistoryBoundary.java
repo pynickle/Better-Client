@@ -65,6 +65,10 @@ public final class HistoryBoundary<T> {
         return new HistoryBoundary<>(List.copyOf(span), disconnectTime);
     }
 
+    public boolean isEmpty() {
+        return spanNewestFirst.isEmpty();
+    }
+
     public List<T> span() {
         return spanNewestFirst;
     }
@@ -81,14 +85,21 @@ public final class HistoryBoundary<T> {
         if (spanNewestFirst.isEmpty()) {
             return this;
         }
+        if (present == null) {
+            return none();
+        }
+        if (present instanceof List<T> presentList && presentList.isEmpty()) {
+            return none();
+        }
 
         Set<T> presentMessages = Collections.newSetFromMap(new IdentityHashMap<>());
-        if (present != null) {
-            for (T message : present) {
-                if (message != null) {
-                    presentMessages.add(message);
-                }
+        for (T message : present) {
+            if (message != null) {
+                presentMessages.add(message);
             }
+        }
+        if (presentMessages.isEmpty()) {
+            return none();
         }
 
         List<T> kept = new ArrayList<>();
@@ -120,15 +131,18 @@ public final class HistoryBoundary<T> {
 
         String normalized = template.replace("\\n", "\n").replace('&', '\u00A7');
         ZonedDateTime zoned = disconnectTime.atZone(zone);
+        String time = TIME_FORMATTER.format(zoned);
+        String date = DATE_FORMATTER.format(zoned);
+        String dateTime = DATE_TIME_FORMATTER.format(zoned);
         String formatted = FormatUtils.format(
                 normalized,
                 Map.of(
-                        "disconnect_time", TIME_FORMATTER.format(zoned),
-                        "disconnect_date", DATE_FORMATTER.format(zoned),
-                        "disconnect_datetime", DATE_TIME_FORMATTER.format(zoned),
-                        "last_disconnect_time", TIME_FORMATTER.format(zoned),
-                        "last_disconnect_date", DATE_FORMATTER.format(zoned),
-                        "last_disconnect_datetime", DATE_TIME_FORMATTER.format(zoned)));
+                        "disconnect_time", time,
+                        "disconnect_date", date,
+                        "disconnect_datetime", dateTime,
+                        "last_disconnect_time", time,
+                        "last_disconnect_date", date,
+                        "last_disconnect_datetime", dateTime));
         if (formatted.isBlank()) {
             return List.of();
         }

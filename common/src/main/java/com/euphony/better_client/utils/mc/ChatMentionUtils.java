@@ -32,7 +32,7 @@ public final class ChatMentionUtils {
     }
 
     public static FormattedCharSequence formatMentions(String value, int mentionColor) {
-        if (value == null || value.isEmpty() || value.startsWith("/")) {
+        if (value == null || value.isEmpty() || value.startsWith("/") || value.indexOf('@') < 0) {
             return null;
         }
 
@@ -162,6 +162,9 @@ public final class ChatMentionUtils {
     }
 
     private static MutableComponent colorPlainText(String text, Style style, int mentionColor) {
+        if (text.indexOf('@') < 0) {
+            return null;
+        }
         Matcher matcher = MENTION_PATTERN.matcher(text);
         if (!matcher.find()) {
             return null;

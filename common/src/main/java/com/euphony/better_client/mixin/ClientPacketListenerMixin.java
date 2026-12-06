@@ -102,8 +102,8 @@ public class ClientPacketListenerMixin {
     }
 
     @ModifyVariable(method = "sendChat", at = @At("HEAD"), argsOnly = true)
-    public String sendPublicMessage(String content) {
-        if (!config.enableChatFormatter) return content;
+    private String better_client$sendPublicMessage(String content) {
+        if (!config.enableChatFormatter || content == null || !content.contains("{pos}")) return content;
 
         Player player = Minecraft.getInstance().player;
         if (player == null) {

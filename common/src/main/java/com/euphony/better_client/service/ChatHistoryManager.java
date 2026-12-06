@@ -40,6 +40,7 @@ public final class ChatHistoryManager {
 
     private static final Map<String, RuntimeChatState> RUNTIME_STATES = new HashMap<>();
     private static final Object PERSISTENT_STORE_LOCK = new Object();
+    private static final Object PERSISTENT_WRITE_LOCK = new Object();
 
     private static boolean allowVanillaClear;
     private static String activeSessionKey;
@@ -60,6 +61,10 @@ public final class ChatHistoryManager {
 
     public static boolean shouldCancelVanillaClear(boolean history) {
         return history && config.enableChatHistoryRetention && !allowVanillaClear;
+    }
+
+    public static boolean hasHistoryBoundary() {
+        return !historyBoundary.isEmpty();
     }
 
     public static HistoryBoundary<GuiMessage> syncHistoryBoundary(List<GuiMessage> presentMessages) {
@@ -434,15 +439,19 @@ public final class ChatHistoryManager {
         });
     }
 
-    // The snapshot is taken inside the write lock so an older async copy cannot replace a newer flush.
+    // Snapshot under PERSISTENT_STORE_LOCK while serializing writes with PERSISTENT_WRITE_LOCK
+    // so an older async snapshot cannot overwrite a newer flush and readers are not blocked on disk I/O.
     private static void flushPersistentStore() {
-        synchronized (PERSISTENT_STORE_LOCK) {
-            if (persistentChatStore == null) {
-                return;
-            }
+        synchronized (PERSISTENT_WRITE_LOCK) {
+            PersistentChatStore snapshot;
+            synchronized (PERSISTENT_STORE_LOCK) {
+                if (persistentChatStore == null) {
+                    return;
+                }
 
-            PersistentChatStore snapshot = copyStore(persistentChatStore);
-            persistentStoreSaveDirty = false;
+                snapshot = copyStore(persistentChatStore);
+                persistentStoreSaveDirty = false;
+            }
             writePersistentStore(snapshot);
         }
     }
@@ -752,23 +761,6 @@ public final class ChatHistoryManager {
         }
 
         return messages;
-    }
-
-    private static JsonElement serializeTag(PersistentGuiMessageTag tag) {
-        if (tag == null) {
-            return JsonNull.INSTANCE;
-        }
-
-        JsonObject json = new JsonObject();
-        json.addProperty("indicatorColor", tag.indicatorColor);
-        if (tag.icon != null) {
-            json.addProperty("icon", tag.icon);
-        }
-        json.add("text", tag.text == null ? JsonNull.INSTANCE : tag.text);
-        if (tag.logTag != null) {
-            json.addProperty("logTag", tag.logTag);
-        }
-        return json;
     }
 
     private static PersistentGuiMessageTag deserializeTag(JsonElement element) {
