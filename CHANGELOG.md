@@ -1,3 +1,9 @@
+## [9.5.0](https://github.com/pynickle/Better-Client/compare/v9.4.1...v9.5.0) (2026-12-06)
+
+### ✨ Features
+
+* migrate 26.3 codebase and features to Minecraft 26.1.2 ([8ca4301](https://github.com/pynickle/Better-Client/commit/8ca4301849f168e3827a5d94d4b49a033d5b47a1))
+
 ## [9.4.1](https://github.com/pynickle/Better-Client/compare/v9.4.0...v9.4.1) (2026-06-16)
 
 ### 🐛 Bug Fixes
