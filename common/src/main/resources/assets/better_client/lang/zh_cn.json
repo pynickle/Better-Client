@@ -22,9 +22,9 @@
   "key.better_client.click_through_toggle": "点击穿透开关",
 
   "info.better_client.durability_tooltip.durability_hint": "耐久度：%s",
-  "info.better_client.durability_tooltip.percentage": "%d",
-  "info.better_client.durability_tooltip.number.full_durability": "%d",
-  "info.better_client.durability_tooltip.number.damaged": "%1$d / %2$d",
+  "info.better_client.durability_tooltip.percentage": "%s",
+  "info.better_client.durability_tooltip.number.full_durability": "%s",
+  "info.better_client.durability_tooltip.number.damaged": "%1$s / %2$s",
 
   "info.better_client.tooltip.compass.lodestone_position": "磁石：%s, %s, %s",
   "info.better_client.tooltip.compass.lodestone_position.other_dimension": "磁石 (%s): %s, %s, %s",
