@@ -7,6 +7,18 @@
 
 All available features are documented on the **[Wiki](https://euphony.gitbook.io/better-client/)**.
 
+## Supported Versions & Branches
+
+All actively maintained Minecraft versions are managed in this repository (see [docs/versioning.md](docs/versioning.md) for full details):
+
+| Minecraft Version | Branch | Java | Loaders | Status |
+| --- | --- | --- | --- | --- |
+| `26.3` | `master` | Java 25 | Fabric, NeoForge | Active (Primary) |
+| `26.1`–`26.1.2` | `mc-26.1.2` | Java 25 | Fabric, NeoForge | Active |
+| `1.21.1` | `mc-1.21.1` | Java 21 | Fabric, NeoForge | Active (without Bundle Panel) |
+
+> Versions 1.21.2 through 1.21.10 are no longer maintained and are not recommended due to known performance issues.
+
 ## Configuration & Dependencies
 
 - Almost every feature can be toggled and customized individually.
@@ -16,7 +28,7 @@ All available features are documented on the **[Wiki](https://euphony.gitbook.io
 
 ## Development & Building
 
-- Targets **Minecraft 26.3** on **Java 25** (Architectury multi-loader layout: `common`, `fabric`, `neoforge`).
+- This branch (`master`) targets **Minecraft 26.3** on **Java 25** (Architectury multi-loader layout: `common`, `fabric`, `neoforge`).
 - Compile all modules and run unit tests:
 
 ```bash
@@ -24,8 +36,6 @@ All available features are documented on the **[Wiki](https://euphony.gitbook.io
 ```
 
 This mod is actively maintained! Join the [Discord](https://discord.gg/J2TwHucyzk) to share feedback or report issues.
-
-> Versions 1.21.2 through 1.21.10 are no longer maintained and are not recommended due to known performance issues.
 
 ## Acknowledgements
 
