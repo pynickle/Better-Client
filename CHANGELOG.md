@@ -1,3 +1,39 @@
+## [11.2.2](https://github.com/pynickle/Better-Client/compare/v11.2.1...v11.2.2) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* **book:** replace static edit tracking with page diffing and unify book scroll ([032feda](https://github.com/pynickle/Better-Client/commit/032feda1e51163c21bbb8d9380dcdf46a73cd244))
+* **config:** harden config normalization, dynamic lower shield, and config screen UX ([9a2622c](https://github.com/pynickle/Better-Client/commit/9a2622ced91fcc228404b79bfff69e49f7c28b50))
+* **gameplay:** scope client weather to client levels and fix night vision, totem bar, and trial spawner ([eb2b71f](https://github.com/pynickle/Better-Client/commit/eb2b71f6d77f6a48f9adfcb6a388a4fa9494d993))
+* **lang:** polish localization descriptions and remove orphaned keys ([212839f](https://github.com/pynickle/Better-Client/commit/212839fe660eb3635ff111e7bc068de66f817d43))
+* **merchant:** fix fast trading clicks, bounds checks, alt-tooltip cache, and trading HUD polish ([676c18a](https://github.com/pynickle/Better-Client/commit/676c18a48abb2e2f7537b9206e696a669c366a65))
+* **rendering:** restore ARGB alpha for ping display, world play time, and biome title ([a18c9aa](https://github.com/pynickle/Better-Client/commit/a18c9aac537c06b51bcdfd05bae283ab4af9e4de))
+* **tooltip:** fix durability placeholders, compass lodestone fallback, and bar allocation ([b35ef13](https://github.com/pynickle/Better-Client/commit/b35ef13b18de66c14ef2fcc379b899a0c41630f1))
+* **world:** isolate dimension keys and clean up world-scoped state on disconnect ([cc7a6f3](https://github.com/pynickle/Better-Client/commit/cc7a6f31b1ec8c38ce179df05fd677316ad22438))
+
+### 📚 Documentation
+
+* polish README with configuration, build, and test instructions ([1f28cbc](https://github.com/pynickle/Better-Client/commit/1f28cbc5724e1bd0534b66e614198f7ed59cf4ba))
+
+### ⚡ Performance Improvements
+
+* **chat:** cache history boundary layout, precompile chat formatters, and optimize hot paths ([4d91d0d](https://github.com/pynickle/Better-Client/commit/4d91d0d18f584dc8f6d178564bf0896fa7babf15))
+* **hud:** optimize bundle panel snapshots, potion bar, trial spawner renderer, and hot paths ([f613f89](https://github.com/pynickle/Better-Client/commit/f613f8963d43571293b23995ac3e222261137417))
+
+### ✅ Tests
+
+* **common:** add unit tests for book scroll, config normalization, utils, and lang parity ([f8409f2](https://github.com/pynickle/Better-Client/commit/f8409f267fae986969407d7b4df7acd4d0bd824a))
+
+### 👷 CI/CD
+
+* **release:** pass CURSEFORGE_API_KEY to semantic-release ([9baaa15](https://github.com/pynickle/Better-Client/commit/9baaa15d5e6f7184400d5ebf3e3b9b4a34723c71))
+* **release:** set up Node.js LTS for semantic-release and run tests ([ec97496](https://github.com/pynickle/Better-Client/commit/ec97496725fd904fcf78dbf06462224eb91a042c))
+
+### 🔧 Miscellaneous Changes
+
+* **build:** bump NeoForge to 26.3.0.119 ([cea1e80](https://github.com/pynickle/Better-Client/commit/cea1e80192f8ee63118a612b14360cfeae8ec513))
+* **deps:** bump semantic-release dependencies ([804a498](https://github.com/pynickle/Better-Client/commit/804a4987105698072123865d91b9e96b46fe1004))
+
 ## [11.2.1](https://github.com/pynickle/Better-Client/compare/v11.2.0...v11.2.1) (2026-11-29)
 
 ### 🐛 Bug Fixes
