@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -36,18 +37,19 @@ public abstract class GameRendererMixin {
     private long better_client$nextWorldIconRefreshAttemptAt;
 
     @ModifyReturnValue(method = "nightVisionScale", at = @At("RETURN"))
-    private static float nightVisionScaleModify(float original, LivingEntity camera, float a) {
+    private static float better_client$nightVisionScaleModify(float original, LivingEntity camera, float a) {
         if (!config.enableFadingNightVision) return original;
 
         int fadingOutTicks = (int) (config.fadingOutDuration * 20);
+        if (fadingOutTicks <= 0) return original;
+
         MobEffectInstance mobeffectinstance = camera.getEffect(MobEffects.NIGHT_VISION);
-        if (mobeffectinstance != null) {
-            return !mobeffectinstance.endsWithin(fadingOutTicks)
-                    ? 1.0F
-                    : (1f / fadingOutTicks * (mobeffectinstance.getDuration() - a));
-        } else {
-            return 1.0F;
+        if (mobeffectinstance == null) {
+            return original;
         }
+        return !mobeffectinstance.endsWithin(fadingOutTicks)
+                ? 1.0F
+                : Mth.clamp((mobeffectinstance.getDuration() - a) / fadingOutTicks, 0.0F, 1.0F);
     }
 
     @Inject(method = "tryTakeScreenshotIfNeeded", at = @At("HEAD"), cancellable = true)

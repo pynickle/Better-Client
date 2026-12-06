@@ -10,9 +10,8 @@ import static com.euphony.better_client.utils.mc.ChatUtils.sendClientMsgTranslat
 
 public class ClientWeatherCommand {
     public static <S> void register(CommandDispatcher<S> dispatcher) {
-        if (!config.enableClientWeather) return;
-
-        LiteralArgumentBuilder<S> command = LiteralArgumentBuilder.literal("cweather");
+        LiteralArgumentBuilder<S> command = LiteralArgumentBuilder.<S>literal("cweather")
+                .requires(source -> config.enableClientWeather);
 
         command.then(LiteralArgumentBuilder.<S>literal("off").executes(context -> {
             ClientWeatherHandler.setMode(ClientWeather.OFF);

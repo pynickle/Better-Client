@@ -55,10 +55,10 @@ public class TotemBarRenderer {
         int xOffset = 91;
 
         int step = iconSize + xSpace;
-        int total = Math.min(totInventory, 10);
-        if (config.totemBarRenderMode == TotemBarRenderMode.INVENTORY_ONLY) {
-            total = total - hand;
-        }
+        int available = config.totemBarRenderMode == TotemBarRenderMode.INVENTORY_ONLY
+                ? totInventory - hand
+                : totInventory;
+        int total = Math.min(available, 10);
         if (total <= 0) return;
 
         Minecraft client = Minecraft.getInstance();

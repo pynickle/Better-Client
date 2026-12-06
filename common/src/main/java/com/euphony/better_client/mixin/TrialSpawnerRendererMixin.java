@@ -30,24 +30,23 @@ public class TrialSpawnerRendererMixin {
             method =
                     "submit(Lnet/minecraft/client/renderer/blockentity/state/SpawnerRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
             at = @At("RETURN"))
-    public void onRender(
+    private void better_client$onRender(
             SpawnerRenderState state,
             PoseStack poseStack,
             SubmitNodeCollector submitNodeCollector,
             CameraRenderState camera,
             CallbackInfo ci) {
+        if (!config.enableTrialSpawnerTimer) return;
 
         Minecraft minecraft = Minecraft.getInstance();
         Level level = minecraft.level;
-
         if (level == null) return;
 
         BlockPos pos = state.blockPos;
+        if (config.highSensitivityMode) {
+            TimerHandler.onSpawnerBlockUpdate(level, pos, level.getBlockState(pos));
+        }
 
         TrialSpawnerTimerRenderer.drawTimer(level, pos, poseStack, submitNodeCollector, entityRenderer.camera);
-
-        if (config.highSensitivityMode) {
-            TimerHandler.onSpawnerStateUpdate(level, pos, null);
-        }
     }
 }
