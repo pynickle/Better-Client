@@ -1,7 +1,4 @@
 {
-  "container.beehive.bees": "Bees: %s / %s",
-  "container.beehive.honey": "Honey: %s / %s",
-
   "message.better_client.book_save.title": "Save Book",
   "message.better_client.book_save.question": "Are you sure you want to close the book without saving?",
 
@@ -103,7 +100,7 @@
   "yacl3.config.better_client:config.enableChatMentionAutocomplete": "Enable Chat Mention Autocomplete",
   "yacl3.config.better_client:config.enableChatMentionAutocomplete.desc": "Reuse the vanilla suggestion popup to show online player names when typing @ in chat. Does not trigger if the message starts with /.",
   "yacl3.config.better_client:config.chatMentionColor": "Mention Color",
-  "yacl3.config.better_client:config.chatMentionColor.desc": "Highlight color for @name text in the chat input box. Completing a mention automatically appends a trailing space.",
+  "yacl3.config.better_client:config.chatMentionColor.desc": "Highlight color for @name mentions in the chat input box and incoming messages. Completing a mention automatically appends a trailing space.",
 
   "yacl3.config.better_client:config.category.client.group.chat_formatter": "Chat Formatter",
   "yacl3.config.better_client:config.enableChatFormatter": "Enable Chat Formatter",
@@ -177,14 +174,14 @@
 
   "yacl3.config.better_client:config.category.client.group.trading_hud": "Trading HUD",
   "yacl3.config.better_client:config.enableTradingHud": "Enable Trading HUD",
-  "yacl3.config.better_client:config.enableTradingHud.desc": "Hover over a villager to display their trade offers in the upper-left corner.",
+  "yacl3.config.better_client:config.enableTradingHud.desc": "Look at a villager to display their trade offers on the HUD.",
   "yacl3.config.better_client:config.enableTradingHudWhileSneaking": "Enable Trading HUD While Sneaking",
   "yacl3.config.better_client:config.enableTradingHudWhileSneaking.desc": "Continue sending Trading HUD requests and showing the HUD while sneaking. Disable this to avoid triggering shift-interact behavior from other mods.",
   "yacl3.config.better_client:config.tradingHudXOffset": "X-coordinate Offset",
-  "yacl3.config.better_client:config.tradingHudXOffset.desc": "X-axis offset relative to the screen left-right corner.",
+  "yacl3.config.better_client:config.tradingHudXOffset.desc": "X-axis offset used when Trading HUD Position is set to Custom.",
   "yacl3.config.better_client:config.tradingHudYOffset": "Y-coordinate Offset",
-  "yacl3.config.better_client:config.tradingHudYOffset.desc": "Y-axis offset relative to the screen left-right corner.",
-  "yacl3.config.better_client:config.tradingHudPos": "Trading Hud Pos",
+  "yacl3.config.better_client:config.tradingHudYOffset.desc": "Y-axis offset used when Trading HUD Position is set to Custom.",
+  "yacl3.config.better_client:config.tradingHudPos": "Trading HUD Position",
   "yacl3.config.better_client:config.tradingHudPos.desc": "Quickly select common positions.",
   "yacl3.config.better_client:config.renderRealCostDirectly": "Show Only Real Prices",
   "yacl3.config.better_client:config.renderRealCostDirectly.desc": "Show only real prices instead of both base and real prices.",
@@ -212,7 +209,7 @@
 
   "yacl3.config.better_client:config.category.client.group.click_through": "Click Through",
   "yacl3.config.better_client:config.enableClickThrough": "Enable Click Through",
-  "yacl3.config.better_client:config.enableClickThrough.desc": "Right-click through wall signs, banners and item frames to interact with the container behind them. Sneak-click to interact with the sign or item frame itself. Press F9 to toggle in game.",
+  "yacl3.config.better_client:config.enableClickThrough.desc": "Right-click through wall signs, banners and item frames to interact with the container behind them. Sneak-click to interact with the sign or item frame itself. Bind the Click Through Toggle key in Controls to toggle it in game.",
   "yacl3.config.better_client:config.clickThroughOnlyContainers": "Only Containers",
   "yacl3.config.better_client:config.clickThroughOnlyContainers.desc": "Only click through when the block behind is a container. When disabled, clicks pass through to any block.",
   "yacl3.config.better_client:config.clickThroughSneakToDye": "Sneak to Dye",
@@ -337,7 +334,6 @@
   "text.better_client.bundle_panel.title": "Bundles",
   "text.better_client.bundle_panel.open": "Bundle panel",
   "text.better_client.bundle_panel.back": "Back",
-  "text.better_client.bundle_panel.collapse": "−",
   "text.better_client.bundle_panel.collapse_hint": "Collapse bundle panel",
   "text.better_client.bundle_panel.search": "Search items…",
   "text.better_client.bundle_panel.view.merged": "Merged view",
@@ -345,7 +341,6 @@
   "text.better_client.bundle_panel.empty": "Bundles are empty",
   "text.better_client.bundle_panel.no_results": "No matching items",
   "text.better_client.bundle_panel.working": "Transferring…",
-  "text.better_client.bundle_panel.scroll": "%s / %s · Scroll to browse",
   "text.better_client.bundle_panel.failure.none": "",
   "text.better_client.bundle_panel.failure.busy": "A transfer is already in progress.",
   "text.better_client.bundle_panel.failure.cursor": "Cursor full or incompatible",

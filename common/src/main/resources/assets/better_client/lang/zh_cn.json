@@ -1,7 +1,4 @@
 {
-  "container.beehive.bees": "蜜蜂：%s/%s",
-  "container.beehive.honey": "蜂蜜：%s/%s",
-
   "message.better_client.book_save.title": "保存书籍",
   "message.better_client.book_save.question": "你确定不保存就关闭书籍吗？",
 
@@ -37,8 +34,8 @@
   "info.better_client.tooltip.dimension.the_end": "末地",
   "info.better_client.tooltip.dimension.the_nether": "下界",
 
-  "text.better_client.help.missing": "§c 无法打开配置界面",
-  "text.better_client.desc.help.missing": "§7 安装 YACL 模组以在游戏内访问配置。",
+  "text.better_client.help.missing": "§c无法打开配置界面",
+  "text.better_client.desc.help.missing": "§7安装 YACL 模组以在游戏内访问配置。",
   "text.better_client.chat_separator.title": "编辑历史边界",
   "text.better_client.chat_separator.desc": "绘制在已恢复聊天的上方。默认：&8[&7Restored &f{disconnect_datetime}&8]。占位符：{disconnect_time}、{disconnect_date}、{disconnect_datetime}。可使用 & 设置颜色。",
   "text.better_client.chat_separator.placeholder": "&8[&7Restored &f{disconnect_datetime}&8]",
@@ -103,7 +100,7 @@
   "yacl3.config.better_client:config.enableChatMentionAutocomplete": "启用聊天提及补全",
   "yacl3.config.better_client:config.enableChatMentionAutocomplete.desc": "在聊天输入框中键入 @ 时，复用原版补全面板显示在线玩家名。若消息以 / 开头，则不会触发。",
   "yacl3.config.better_client:config.chatMentionColor": "提及颜色",
-  "yacl3.config.better_client:config.chatMentionColor.desc": "聊天输入框中 @name 文本的高亮颜色。补全插入后会自动追加一个空格。",
+  "yacl3.config.better_client:config.chatMentionColor.desc": "聊天输入框与收到的聊天消息中 @name 文本的高亮颜色。补全插入后会自动追加一个空格。",
 
   "yacl3.config.better_client:config.category.client.group.chat_formatter": "聊天格式化",
   "yacl3.config.better_client:config.enableChatFormatter": "启用聊天格式化",
@@ -177,13 +174,13 @@
 
   "yacl3.config.better_client:config.category.client.group.trading_hud": "交易界面",
   "yacl3.config.better_client:config.enableTradingHud": "启用交易界面",
-  "yacl3.config.better_client:config.enableTradingHud.desc": "将鼠标悬停在村民上方，其交易列表将显示在左上角。",
+  "yacl3.config.better_client:config.enableTradingHud.desc": "将准星对准村民时，在 HUD 上显示其交易列表。",
   "yacl3.config.better_client:config.enableTradingHudWhileSneaking": "潜行时启用交易界面",
   "yacl3.config.better_client:config.enableTradingHudWhileSneaking.desc": "潜行时仍然发送交易界面请求并显示界面。关闭此项可避免触发其他模组的 Shift 交互行为。",
   "yacl3.config.better_client:config.tradingHudXOffset": "X 轴坐标偏移",
-  "yacl3.config.better_client:config.tradingHudXOffset.desc": "相对于屏幕左上角的 X 轴偏移量。",
+  "yacl3.config.better_client:config.tradingHudXOffset.desc": "当交易界面位置设为 Custom 时使用的 X 轴偏移量。",
   "yacl3.config.better_client:config.tradingHudYOffset": "Y 轴坐标偏移",
-  "yacl3.config.better_client:config.tradingHudYOffset.desc": "相对于屏幕左上角的 Y 轴偏移量。",
+  "yacl3.config.better_client:config.tradingHudYOffset.desc": "当交易界面位置设为 Custom 时使用的 Y 轴偏移量。",
   "yacl3.config.better_client:config.tradingHudPos": "交易界面位置",
   "yacl3.config.better_client:config.tradingHudPos.desc": "快速选择常用位置。",
   "yacl3.config.better_client:config.renderRealCostDirectly": "仅显示实际价格",
@@ -212,7 +209,7 @@
 
   "yacl3.config.better_client:config.category.client.group.click_through": "点击穿透",
   "yacl3.config.better_client:config.enableClickThrough": "启用点击穿透",
-  "yacl3.config.better_client:config.enableClickThrough.desc": "右键穿过墙上的告示牌、旗帜和物品展示框，直接与其背后的容器交互。潜行点击仍可与告示牌或展示框本身交互。游戏内可按 F9 切换。",
+  "yacl3.config.better_client:config.enableClickThrough.desc": "右键穿过墙上的告示牌、旗帜和物品展示框，直接与其背后的容器交互。潜行点击仍可与告示牌或展示框本身交互。可在控制设置中绑定「点击穿透开关」按键以在游戏内切换。",
   "yacl3.config.better_client:config.clickThroughOnlyContainers": "仅限容器",
   "yacl3.config.better_client:config.clickThroughOnlyContainers.desc": "仅当背后的方块是容器时才穿透点击。禁用后，点击会穿透到任意方块。",
   "yacl3.config.better_client:config.clickThroughSneakToDye": "潜行染色",
@@ -337,7 +334,6 @@
   "text.better_client.bundle_panel.title": "收纳袋",
   "text.better_client.bundle_panel.open": "收纳袋面板",
   "text.better_client.bundle_panel.back": "返回",
-  "text.better_client.bundle_panel.collapse": "−",
   "text.better_client.bundle_panel.collapse_hint": "收起收纳袋面板",
   "text.better_client.bundle_panel.search": "搜索物品…",
   "text.better_client.bundle_panel.view.merged": "合并视图",
@@ -345,7 +341,6 @@
   "text.better_client.bundle_panel.empty": "收纳袋为空",
   "text.better_client.bundle_panel.no_results": "无匹配物品",
   "text.better_client.bundle_panel.working": "正在转移…",
-  "text.better_client.bundle_panel.scroll": "%s / %s · 滚动浏览",
   "text.better_client.bundle_panel.failure.none": "",
   "text.better_client.bundle_panel.failure.busy": "已有转移操作正在进行。",
   "text.better_client.bundle_panel.failure.cursor": "光标物品不兼容或已满",
