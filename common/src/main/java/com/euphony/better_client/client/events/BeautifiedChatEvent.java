@@ -1,39 +1,42 @@
 package com.euphony.better_client.client.events;
 
-import com.euphony.better_client.config.BetterClientConfig;
-import dev.architectury.event.CompoundEventResult;
-import net.minecraft.network.chat.ChatType;
+import com.euphony.better_client.utils.mc.ChatMentionUtils;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.regex.Pattern;
+
+import static com.euphony.better_client.BetterClient.config;
 
 public class BeautifiedChatEvent {
     public static final String VANILLA_FORMAT = "(?i)^<[a-z0-9_]{3,16}>\\s.+$";
-
-    public static CompoundEventResult<Component> chatReceived(ChatType.Bound bound, Component component) {
-        Component newMessage = processMessage(component);
-
-        if (component != newMessage) {
-            return CompoundEventResult.interruptTrue(newMessage);
-        }
-        return CompoundEventResult.pass();
-    }
+    private static final Pattern VANILLA_FORMAT_PATTERN = Pattern.compile(VANILLA_FORMAT);
+    private static final DateTimeFormatter SHORT_TIME_FORMATTER = DateTimeFormatter.ofPattern("'['HH:mm:ss']' ");
+    private static final DateTimeFormatter FULL_DATE_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
 
     public static Component processMessage(Component message) {
-        if(message.getString().matches(VANILLA_FORMAT)) {
-            MutableComponent output = Component.empty();
-            if(BetterClientConfig.HANDLER.instance().enableTimeStamp) {
-                Date now = new Date();
-                String timestamp = new SimpleDateFormat("[dd:HH:mm] ").format(now);
+        if (config.enableTimeStamp && VANILLA_FORMAT_PATTERN.matcher(message.getString()).matches()) {
+            MutableComponent timestampedOutput = Component.empty();
+            ZonedDateTime now = ZonedDateTime.now();
+            String shortTimestamp = now.format(SHORT_TIME_FORMATTER);
+            String fullDateTimeText = now.format(FULL_DATE_TIME_FORMATTER) + "\nUTC" + now.getOffset();
 
-                output.append(Component.literal(timestamp).withColor(BetterClientConfig.HANDLER.instance().timeStampColor.getRGB()));
-            }
-            output.append(message);
-            return output;
+            HoverEvent hoverEvent = new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(fullDateTimeText));
+
+            timestampedOutput.append(Component.literal(shortTimestamp)
+                    .withColor(config.timeStampColor)
+                    .withStyle(style -> style.withHoverEvent(hoverEvent)));
+            timestampedOutput.append(message);
+            message = timestampedOutput;
         }
-        return message.copy();
-    }
 
+        if (config.enableChatMentionAutocomplete && ChatMentionUtils.isAvailableInCurrentSession()) {
+            return ChatMentionUtils.colorMentions(message, config.chatMentionColor);
+        }
+        return message;
+    }
 }

@@ -1,107 +1,302 @@
 package com.euphony.better_client.client.events;
 
-import com.euphony.better_client.config.BetterClientConfig;
-import com.euphony.better_client.utils.MerchantInfo;
-import com.euphony.better_client.utils.TradingUtils;
+import com.euphony.better_client.platform.Platform;
+import com.euphony.better_client.utils.data.MerchantInfo;
+import com.euphony.better_client.utils.mc.TradingUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
-/**
- * Client-tick driven Trading HUD controller.
- * <p>
- * While no screen is open, probes the crosshair target each tick; on a new tradable
- * merchant we silently send a {@link ServerboundInteractPacket} so the server replies
- * with offers. The reply is intercepted by {@code ClientPacketListenerMixin} and stored
- * in {@link MerchantInfo#INSTANCE} without actually opening the merchant UI.
- */
-public final class TradingHudEvent {
+import java.lang.reflect.Method;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.OptionalInt;
 
-    /** Cooldown between repeat interaction requests, in client ticks. */
+import static com.euphony.better_client.BetterClient.config;
+
+public class TradingHudEvent {
     private static final int REQUEST_COOLDOWN_TICKS = 5;
-
-    private static boolean windowOpen = false;
-    private static int interactionCooldown = 0;
-
-    private TradingHudEvent() {}
-
-    /**
-     * Called once per client tick. Detects the merchant under the crosshair and triggers
-     * a silent interaction when the target changes.
-     */
-    public static void clientLevelPost(ClientLevel level) {
-        BetterClientConfig config = BetterClientConfig.HANDLER.instance();
-        if (!config.enableTradingHud || level == null) {
-            return;
+    private static final long REQUEST_TIMEOUT_MS = 3000;
+    private static final boolean EASY_VILLAGERS_LOADED = Platform.isModLoaded("easy_villagers");
+    private static final ClassValue<EasyVillagersReflect> EASY_VILLAGERS_METHODS = new ClassValue<>() {
+        @Override
+        protected EasyVillagersReflect computeValue(Class<?> type) {
+            return EasyVillagersReflect.resolve(type);
         }
+    };
+    private static boolean isWindowOpen = false;
+    private static final Deque<PendingInteraction> pendingInteractions = new ArrayDeque<>();
+    private static OptionalInt hudContainerId = OptionalInt.empty();
+    private static int lastRequestedEntityId = Integer.MIN_VALUE;
+    private static int lastRequestTick = Integer.MIN_VALUE;
 
-        if (interactionCooldown > 0) {
-            interactionCooldown--;
+    public static void clientLevelPost(ClientLevel clientLevel) {
+        if (!config.enableTradingHud) {
+            resetPendingInteractions();
+            return;
         }
 
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-
-        // Any active screen (including the trade screen itself) blocks probing.
-        if (minecraft.screen != null || player == null) {
+        if (player == null) {
+            resetPendingInteractions();
             return;
         }
 
-        Entity tradableEntity = TradingUtils.getCrosshairTradableEntity(minecraft, windowOpen);
+        if (minecraft.screen != null) {
+            return;
+        }
+
+        if (!config.enableTradingHudWhileSneaking && player.isShiftKeyDown()) {
+            clearMerchantInfo();
+            return;
+        }
+
+        Entity tradableEntity = TradingUtils.getCrosshairTradableEntity(minecraft, isWindowOpen);
         handleTradableEntity(tradableEntity, player);
     }
 
     private static void handleTradableEntity(Entity entity, LocalPlayer player) {
-        MerchantInfo merchantInfo = MerchantInfo.INSTANCE;
+        MerchantInfo merchantInfo = MerchantInfo.getInstance();
 
-        if (entity == null) {
+        if (entity != null) {
+            if (merchantInfo.isSameEntity(entity.getId())) {
+                return;
+            }
+
+            // A busy or sleeping villager never replies with a screen. Leave it untracked so the
+            // next real trader is not paired with a request that cannot complete.
+            if (!TradingUtils.expectsMerchantScreen(entity)) {
+                return;
+            }
+
+            if (shouldRequestOffers(entity, player)) {
+                merchantInfo.reset();
+                merchantInfo.setLastEntityId(entity.getId());
+                sendInteractionPacket(entity, player);
+            } else if (entity.getId() == lastRequestedEntityId) {
+                merchantInfo.setLastEntityId(entity.getId());
+            }
+        } else {
             merchantInfo.setLastEntityId(null);
-            return;
+        }
+    }
+
+    private static void clearMerchantInfo() {
+        MerchantInfo.getInstance().reset();
+        lastRequestedEntityId = Integer.MIN_VALUE;
+        lastRequestTick = Integer.MIN_VALUE;
+    }
+
+    private static boolean shouldRequestOffers(Entity entity, LocalPlayer player) {
+        int currentTick = player.tickCount;
+        int entityId = entity.getId();
+        if (entityId == lastRequestedEntityId && currentTick - lastRequestTick < REQUEST_COOLDOWN_TICKS) {
+            return false;
         }
 
-        // Same merchant we already have offers for — nothing to do.
-        if (merchantInfo.isSameEntity(entity.getId())) {
-            return;
-        }
-
-        if (interactionCooldown > 0) {
-            return;
-        }
-
-        merchantInfo.reset();
-        merchantInfo.setLastEntityId(entity.getId());
-        interactionCooldown = REQUEST_COOLDOWN_TICKS;
-        sendInteractionPacket(entity, player);
+        lastRequestedEntityId = entityId;
+        lastRequestTick = currentTick;
+        return true;
     }
 
     private static void sendInteractionPacket(Entity entity, LocalPlayer player) {
-        ClientPacketListener connection = player.connection;
-        if (connection == null) {
-            return;
-        }
         ServerboundInteractPacket packet = ServerboundInteractPacket.createInteractionPacket(
                 entity, player.isShiftKeyDown(), InteractionHand.MAIN_HAND);
-        connection.send(packet);
+        trackPendingInteraction(true);
+        player.connection.send(packet);
     }
 
-    public static boolean isWindowOpen() {
-        return windowOpen;
-    }
-
-    public static void setWindowOpen(boolean open) {
-        windowOpen = open;
+    /** Records a player click whose packet can open a merchant screen, in send order. */
+    public static void markPlayerMerchantInteraction() {
+        trackPendingInteraction(false);
     }
 
     /**
-     * Consumed by {@code ClientPacketListenerMixin} (Worker D) to decide whether to
-     * suppress an incoming {@link net.minecraft.network.protocol.game.ClientboundOpenScreenPacket}
-     * for a merchant the player did not actually choose to open.
+     * True when this block use itself opens a vanilla merchant menu. Item use and placement do not:
+     * those successes still send a use-item-on packet, but no merchant screen follows.
+     * Easy Villagers traders are included even though their block entity does not implement {@link Merchant}.
      */
-    public static boolean shouldSkipOpenMerchantPacket() {
-        return !windowOpen;
+    public static boolean blockUseOpensMerchant(LocalPlayer player, InteractionHand hand, BlockPos pos) {
+        if (!config.enableTradingHud) {
+            return false;
+        }
+
+        BlockEntity blockEntity = player.level().getBlockEntity(pos);
+        if (blockEntity instanceof Merchant) {
+            return true;
+        }
+
+        return easyVillagersTraderOpens(blockEntity, player, hand);
     }
+
+    private static void trackPendingInteraction(boolean hudRequest) {
+        pendingInteractions.addLast(new PendingInteraction(hudRequest, System.currentTimeMillis()));
+        retireStaleInteractions();
+    }
+
+    /**
+     * Drops a lost reply only when a newer interaction is waiting, and drops player markers that never
+     * produced a merchant screen. A lone HUD request stays queued so a late reply is still suppressed
+     * after the player looks away.
+     */
+    private static void retireStaleInteractions() {
+        long now = System.currentTimeMillis();
+        while (pendingInteractions.size() > 1 && isExpired(pendingInteractions.peekFirst(), now)) {
+            pendingInteractions.pollFirst();
+        }
+
+        while (!pendingInteractions.isEmpty()
+                && !pendingInteractions.peekFirst().hudRequest()
+                && isExpired(pendingInteractions.peekFirst(), now)) {
+            pendingInteractions.pollFirst();
+        }
+    }
+
+    private static boolean isExpired(PendingInteraction interaction, long now) {
+        return now - interaction.sentAtMs() > REQUEST_TIMEOUT_MS;
+    }
+
+    /**
+     * Matches an incoming merchant screen with the oldest pending interaction, since the server answers
+     * them in the order they were sent. Returns true when the screen answers a HUD request and must be suppressed.
+     */
+    public static boolean claimHudScreen(int containerId) {
+        retireStaleInteractions();
+        PendingInteraction interaction = pendingInteractions.pollFirst();
+        if (interaction == null || !interaction.hudRequest()) {
+            return false;
+        }
+
+        hudContainerId = OptionalInt.of(containerId);
+        return true;
+    }
+
+    /** Drops a player marker whose click opened some other menu, such as the auto trader. */
+    public static void discardPlayerInteractionForOtherScreen() {
+        retireStaleInteractions();
+        PendingInteraction interaction = pendingInteractions.peekFirst();
+        if (interaction != null && !interaction.hudRequest()) {
+            pendingInteractions.pollFirst();
+        }
+    }
+
+    /** Returns true if the offers belong to a screen suppressed by {@link #claimHudScreen(int)}. */
+    public static boolean completeHudOffers(int containerId) {
+        if (hudContainerId.isEmpty() || hudContainerId.getAsInt() != containerId) {
+            return false;
+        }
+
+        hudContainerId = OptionalInt.empty();
+        return true;
+    }
+
+    public static boolean isWindowOpen() {
+        return isWindowOpen;
+    }
+
+    public static void setWindowOpen(boolean windowOpen) {
+        isWindowOpen = windowOpen;
+    }
+
+    public static void reset() {
+        resetPendingInteractions();
+        clearMerchantInfo();
+    }
+
+    private static void resetPendingInteractions() {
+        pendingInteractions.clear();
+        hudContainerId = OptionalInt.empty();
+        isWindowOpen = false;
+    }
+
+    /**
+     * Easy Villagers opens {@code MenuType.MERCHANT} from a villager stored on the block entity.
+     * The auto trader exposes the same method but opens its own menu, so it is not a merchant screen.
+     */
+    private static boolean easyVillagersTraderOpens(BlockEntity blockEntity, LocalPlayer player, InteractionHand hand) {
+        if (!EASY_VILLAGERS_LOADED || blockEntity == null) {
+            return false;
+        }
+        EasyVillagersReflect reflect = EASY_VILLAGERS_METHODS.get(blockEntity.getClass());
+        if (reflect == null) {
+            return false;
+        }
+
+        try {
+            boolean hasVillager = Boolean.TRUE.equals(reflect.hasVillager.invoke(blockEntity));
+            boolean hasWorkstation = Boolean.TRUE.equals(reflect.hasWorkstation.invoke(blockEntity));
+            if (player.isShiftKeyDown() && (hasVillager || hasWorkstation)) {
+                return false;
+            }
+
+            ItemStack held = player.getItemInHand(hand);
+            if (!hasVillager && isEasyVillagersVillagerItem(held)) {
+                return false;
+            }
+            if (!hasWorkstation
+                    && held.getItem() instanceof BlockItem blockItem
+                    && reflect.isValidBlock != null
+                    && Boolean.TRUE.equals(reflect.isValidBlock.invoke(blockEntity, blockItem.getBlock()))) {
+                return false;
+            }
+
+            Object villager = reflect.getVillagerEntity.invoke(blockEntity);
+            if (!(villager instanceof Villager trader) || trader.isBaby() || trader.isTrading() || trader.isSleeping()) {
+                return false;
+            }
+
+            VillagerProfession profession = trader.getVillagerData().getProfession();
+            return profession != VillagerProfession.NONE && profession != VillagerProfession.NITWIT;
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            return false;
+        }
+    }
+
+    private static boolean isEasyVillagersVillagerItem(ItemStack held) {
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(held.getItem());
+        return itemId != null
+                && "easy_villagers".equals(itemId.getNamespace())
+                && itemId.getPath().contains("villager");
+    }
+
+    private record EasyVillagersReflect(
+            Method hasVillager, Method hasWorkstation, Method getVillagerEntity, Method isValidBlock) {
+        private static EasyVillagersReflect resolve(Class<?> type) {
+            if (type.getName().contains("AutoTrader")) {
+                return null;
+            }
+            try {
+                type.getMethod("openTradingGUI", Player.class);
+                Method hasVillager = type.getMethod("hasVillager");
+                Method hasWorkstation = type.getMethod("hasWorkstation");
+                Method getVillagerEntity = type.getMethod("getVillagerEntity");
+                Method isValidBlock = null;
+                try {
+                    isValidBlock = type.getMethod("isValidBlock", Block.class);
+                } catch (NoSuchMethodException ignored) {
+                }
+                return new EasyVillagersReflect(hasVillager, hasWorkstation, getVillagerEntity, isValidBlock);
+            } catch (NoSuchMethodException exception) {
+                return null;
+            }
+        }
+    }
+
+    private record PendingInteraction(boolean hudRequest, long sentAtMs) {}
 }

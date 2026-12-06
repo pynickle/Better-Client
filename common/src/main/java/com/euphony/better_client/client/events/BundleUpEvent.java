@@ -1,105 +1,145 @@
 package com.euphony.better_client.client.events;
 
-import com.euphony.better_client.config.BetterClientConfig;
 import com.euphony.better_client.keymapping.BCKeyMappings;
-import com.euphony.better_client.utils.records.BundleCandidate;
+import com.euphony.better_client.service.BundleUpPlan;
+import com.euphony.better_client.service.BundleUpPlan.BundleUpInsertion;
+import com.euphony.better_client.service.BundleUpPlan.BundleUpRequest;
+import com.euphony.better_client.service.BundleUpPlan.BundleUpResult;
+import com.euphony.better_client.service.BundleUpPlan.BundleUpSlot;
+import com.euphony.better_client.service.BundleUpPlan.BundleUpSlotContents;
+import com.euphony.better_client.service.BundleUpPlan.BundleUpWeight;
+import com.euphony.better_client.service.QuietClicks;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.world.Container;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.BundleContents;
+import org.apache.commons.lang3.math.Fraction;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public final class BundleUpEvent {
-    private BundleUpEvent() {
-    }
+import static com.euphony.better_client.BetterClient.config;
 
-    public static void bundleUp(Minecraft minecraft, Screen screen, int keyCode, int scanCode) {
-        if (!BCKeyMappings.bundleUp().matches(keyCode, scanCode)
-                || !BetterClientConfig.HANDLER.instance().enableBundleUp) {
+public class BundleUpEvent {
+    private static final int MAIN_INVENTORY_FIRST = 9;
+    private static final int MAIN_INVENTORY_LAST = 35;
+    private static final int PRIMARY_BUTTON = 0;
+    private static final Fraction BUNDLE_IN_BUNDLE_WEIGHT = Fraction.getFraction(1, 16);
+
+    public static void bundleUp(Minecraft minecraft, Screen screen, int keyCode, int scanCode, int modifiers) {
+        if (!BCKeyMappings.bundleUp().matches(keyCode, scanCode) || !config.enableBundleUp) {
             return;
         }
-
-        Player player = minecraft.player;
-        if (player == null || !(screen instanceof AbstractContainerScreen<?> containerScreen)) {
+        if (minecraft.player == null || !(screen instanceof AbstractContainerScreen<?> containerScreen)) {
             return;
         }
 
         Slot hoveredSlot = containerScreen.hoveredSlot;
-        if (hoveredSlot == null || !hoveredSlot.getItem().is(Items.BUNDLE)) {
+        if (hoveredSlot == null) {
+            return;
+        }
+        ItemStack bundle = hoveredSlot.getItem();
+        if (!bundle.is(Items.BUNDLE) || bundle.get(DataComponents.BUNDLE_CONTENTS) == null) {
             return;
         }
 
-        List<BundleCandidate> candidates = collectCandidates(containerScreen, hoveredSlot);
-        candidates.sort(null);
+        List<BundleUpSlot<Slot>> slots = new ArrayList<>();
+        for (Slot slot : containerScreen.getMenu().slots) {
+            slots.add(new BundleUpSlot<>(
+                    slot, isMainInventory(slot), slot == hoveredSlot, describe(slot.getItem())));
+        }
 
-        for (BundleCandidate candidate : candidates) {
-            performSlotSwap(containerScreen, hoveredSlot, candidate.slot(), player);
+        BundleUpResult<Slot> result = BundleUpPlan.plan(new BundleUpRequest<>(
+                containerScreen.getMenu().getCarried().isEmpty(),
+                isInputCaptured(screen),
+                remainingCapacity(bundle),
+                slots));
+
+        for (BundleUpInsertion<Slot> insertion : result.insertions()) {
+            QuietClicks.run(() -> insertIntoBundle(containerScreen, hoveredSlot, insertion.identity()));
         }
     }
 
-    private static List<BundleCandidate> collectCandidates(AbstractContainerScreen<?> containerScreen, Slot bundleSlot) {
-        List<BundleCandidate> candidates = new ArrayList<>();
-
-        if (containerScreen.getMenu() instanceof ChestMenu chestMenu) {
-            for (Slot slot : chestMenu.slots) {
-                addChestCandidate(candidates, bundleSlot, slot);
-            }
-        } else if (containerScreen instanceof InventoryScreen || containerScreen instanceof CreativeModeInventoryScreen) {
-            for (Slot slot : containerScreen.getMenu().slots) {
-                addInventoryCandidate(candidates, bundleSlot, slot);
-            }
+    private static boolean isInputCaptured(Screen screen) {
+        ComponentPath focusPath = screen.getCurrentFocusPath();
+        while (focusPath instanceof ComponentPath.Path path) {
+            focusPath = path.childPath();
         }
-
-        return candidates;
+        return focusPath != null && focusPath.component() instanceof EditBox editBox && editBox.canConsumeInput();
     }
 
-    private static void addChestCandidate(List<BundleCandidate> candidates, Slot bundleSlot, Slot slot) {
-        ItemStack stack = slot.getItem();
-        if (stack.isEmpty() || slot == bundleSlot) {
-            return;
-        }
-
-        Container container = slot.container;
-        if (container instanceof Inventory && slot.slot >= Inventory.getSelectionSize()) {
-            return;
-        }
-
-        candidates.add(new BundleCandidate(slot, stack, getEfficiency(stack)));
+    private static boolean isMainInventory(Slot slot) {
+        int containerSlot = slot.getContainerSlot();
+        return slot.container instanceof Inventory
+                && containerSlot >= MAIN_INVENTORY_FIRST
+                && containerSlot <= MAIN_INVENTORY_LAST;
     }
 
-    private static void addInventoryCandidate(List<BundleCandidate> candidates, Slot bundleSlot, Slot slot) {
-        ItemStack stack = slot.getItem();
-        if (stack.isEmpty() || slot == bundleSlot || !(slot.container instanceof Inventory)) {
-            return;
+    private static BundleUpSlotContents describe(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return new BundleUpSlotContents.Empty();
+        }
+        if (!stack.getItem().canFitInsideContainerItems()) {
+            return new BundleUpSlotContents.Rejected();
         }
 
-        if (slot.slot >= Inventory.getSelectionSize()) {
-            candidates.add(new BundleCandidate(slot, stack, getEfficiency(stack)));
+        Fraction perItem = perItemWeight(stack);
+        if (perItem == null) {
+            return new BundleUpSlotContents.Rejected();
+        }
+        try {
+            Fraction total = perItem.multiplyBy(Fraction.getFraction(stack.getCount(), 1));
+            return new BundleUpSlotContents.Admitted(weightOf(total), weightOf(perItem), stack.getCount());
+        } catch (ArithmeticException exception) {
+            return new BundleUpSlotContents.Rejected();
         }
     }
 
-    private static double getEfficiency(ItemStack stack) {
-        return (double) stack.getMaxStackSize() / stack.getCount();
+    private static Fraction perItemWeight(ItemStack stack) {
+        BundleContents nested = stack.get(DataComponents.BUNDLE_CONTENTS);
+        if (nested != null) {
+            return nested.weight().add(BUNDLE_IN_BUNDLE_WEIGHT);
+        }
+        List<?> bees = stack.getOrDefault(DataComponents.BEES, List.of());
+        if (!bees.isEmpty()) {
+            return Fraction.ONE;
+        }
+        int maxStackSize = stack.getMaxStackSize();
+        if (maxStackSize <= 0) {
+            return null;
+        }
+        return Fraction.getFraction(1, maxStackSize);
     }
 
-    private static void performSlotSwap(
-            AbstractContainerScreen<?> screen, Slot bundleSlot, Slot targetSlot, Player player) {
-        screen.slotClicked(bundleSlot, bundleSlot.index, 0, ClickType.PICKUP);
-        screen.slotClicked(targetSlot, targetSlot.index, 1, ClickType.PICKUP);
+    private static BundleUpWeight remainingCapacity(ItemStack bundle) {
+        BundleContents contents = bundle.get(DataComponents.BUNDLE_CONTENTS);
+        if (contents == null) {
+            return BundleUpWeight.of(0, 1);
+        }
+        Fraction remaining = Fraction.ONE.subtract(contents.weight());
+        if (remaining.compareTo(Fraction.ZERO) <= 0) {
+            return BundleUpWeight.of(0, 1);
+        }
+        return weightOf(remaining);
+    }
 
-        if (!player.containerMenu.getCarried().isEmpty()) {
-            screen.slotClicked(bundleSlot, bundleSlot.index, 0, ClickType.PICKUP);
+    private static BundleUpWeight weightOf(Fraction fraction) {
+        return BundleUpWeight.of(fraction.getNumerator(), fraction.getDenominator());
+    }
+
+    private static void insertIntoBundle(AbstractContainerScreen<?> screen, Slot bundleSlot, Slot targetSlot) {
+        screen.slotClicked(bundleSlot, bundleSlot.index, PRIMARY_BUTTON, ClickType.PICKUP);
+        screen.slotClicked(targetSlot, targetSlot.index, PRIMARY_BUTTON, ClickType.PICKUP);
+        if (!screen.getMenu().getCarried().isEmpty()) {
+            screen.slotClicked(bundleSlot, bundleSlot.index, PRIMARY_BUTTON, ClickType.PICKUP);
         }
     }
 }

@@ -1,64 +1,36 @@
 package com.euphony.better_client.client.events;
 
-import com.euphony.better_client.config.BetterClientConfig;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
+import static com.euphony.better_client.BetterClient.config;
+
 public class FasterClimbingEvent {
+    private static final double DEG_TO_RAD = Math.PI / 180.0;
 
     public static void playerPre(Player player) {
-        if (!player.level().isClientSide || !BetterClientConfig.HANDLER.instance().enableFasterClimbing) return;
+        if (!config.enableFasterClimbing || !player.level().isClientSide() || !player.onClimbable()) {
+            return;
+        }
 
-        if (player.onClimbable()) {
-            Climber climber = new Climber(player);
-
-            if ((!player.isCrouching() && !player.getInBlockState().is(Blocks.SCAFFOLDING)) || (BetterClientConfig.HANDLER.instance().enableScaffolding && player.getInBlockState().is(Blocks.SCAFFOLDING))) {
-                if (BetterClientConfig.HANDLER.instance().enableFasterDownward && climber.isFacingDownward()
-                        && !climber.isMovingForward() && !climber.isMovingBackward()) {
-                    climber.moveDownFaster();
-                } else if (BetterClientConfig.HANDLER.instance().enableFasterUpward && climber.isFacingUpward()
-                        && (climber.isMovingForward() || player.jumping)) {
-                    climber.moveUpFaster();
-                }
+        boolean isScaffolding = player.getInBlockState().is(Blocks.SCAFFOLDING);
+        if ((!player.isCrouching() && !isScaffolding) || (config.enableScaffolding && isScaffolding)) {
+            float pitch = player.getXRot();
+            if (config.enableFasterDownward && pitch > 0 && player.zza == 0) {
+                moveVertically(player, -computeSpeed(pitch));
+            } else if (config.enableFasterUpward && pitch < 0 && (player.zza > 0 || player.jumping)) {
+                moveVertically(player, computeSpeed(pitch));
             }
         }
     }
 
-    private record Climber(Player player) {
-        private boolean isFacingDownward() {
-            return player.getXRot() > 0;
-        }
+    private static float computeSpeed(float pitch) {
+        return (float) (Math.sin(Math.abs(pitch * DEG_TO_RAD)) * config.speedMultiplier / 10.0);
+    }
 
-        private boolean isFacingUpward() {
-            return player.getXRot() < 0;
-        }
-
-        private boolean isMovingForward() {
-            return player.zza > 0;
-        }
-
-        private boolean isMovingBackward() {
-            return player.zza < 0;
-        }
-
-        private float getSpeed() {
-            return (float) (Math.sin(Math.abs(player.getXRot() * Math.PI / 180F))
-                    * BetterClientConfig.HANDLER.instance().speedMultiplier
-                    / 10);
-        }
-
-        public void moveUpFaster() {
-            float dy = getSpeed();
-            Vec3 move = new Vec3(0, dy, 0);
-            player.move(MoverType.SELF, move);
-        }
-
-        public void moveDownFaster() {
-            float dy = -getSpeed();
-            Vec3 move = new Vec3(0, dy, 0);
-            player.move(MoverType.SELF, move);
-        }
+    private static void moveVertically(Player player, float dy) {
+        player.move(MoverType.SELF, new Vec3(0, dy, 0));
     }
 }

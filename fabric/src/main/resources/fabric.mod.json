@@ -8,11 +8,11 @@
     "ENC_Euphony"
   ],
   "contact": {
-    "homepage": ""
+    "homepage": "https://modrinth.com/mod/better-client-enc"
   },
   "license": "MIT",
   "icon": "assets/better_client/icon.png",
-  "environment": "*",
+  "environment": "client",
   "entrypoints": {
     "main": [
       "com.euphony.better_client.fabric.BetterClientFabric"
@@ -31,12 +31,10 @@
     "fabricloader": ">=0.16.13",
     "minecraft": "~1.21.1",
     "java": ">=21",
-    "architectury": ">=13.0.8",
-    "fabric-api": "*",
-    "yet_another_config_lib_v3": ">=3.6"
+    "fabric-api": "*"
   },
   "suggests": {
-    "another-mod": "*"
+    "yet_another_config_lib_v3": ">=3.6"
   },
   "accessWidener": "better_client.accesswidener"
 }

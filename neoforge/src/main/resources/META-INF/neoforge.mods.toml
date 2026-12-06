@@ -26,21 +26,13 @@ side = "BOTH"
 [[dependencies.better_client]]
 modId = "minecraft"
 type = "required"
-versionRange = "[1.21.1,)"
+versionRange = "[1.21.1,1.21.2)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.better_client]]
-modId = "architectury"
-type = "required"
-versionRange = "[13.0.8,)"
-ordering = "AFTER"
-side = "BOTH"
-
-[[dependencies.better_client]]
 modId = "yet_another_config_lib_v3"
-mandatory = true
-type = "required"
+type = "optional"
 versionRange = "[3.6,)"
 ordering = "NONE"
 side = "CLIENT"

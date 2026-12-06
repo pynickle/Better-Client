@@ -119,21 +119,27 @@ runs/
 !gradle-wrapper.jar
 /.vscode/
 /common/src/generated/resources/.cache/
+/.architectury-transformer/
 
-/node_modules/
+node_modules/
 
-.agents/
-.codex/
 .omc/
 .omx/
 
-.settings/
-.project
-.classpath
+.codegraph/
+
+/.agents/
+/.claude/
+/.codex/
+/.grok/
+/.stepcode/
+/.dsh/
 
 skills-lock.json
 
-.codegraph/
+opencode.jsonc
+.mcp.json
 
 AGENTS.md
 CLAUDE.md
+AUDIT_*.md

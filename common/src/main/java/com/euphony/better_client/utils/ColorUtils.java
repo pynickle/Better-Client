@@ -1,11 +1,11 @@
 package com.euphony.better_client.utils;
 
 public class ColorUtils {
-    public static final int COLOR_UNKNOWN = 6953882;
-    public static final int COLOR_GOOD = 5025616;
-    public static final int COLOR_NORMAL = 16771899;
-    public static final int COLOR_BAD = 16088064;
-    public static final int COLOR_VERY_BAD = 12000284;
+    public static final int COLOR_UNKNOWN = 0xFF6A1A5A;
+    public static final int COLOR_GOOD = 0xFF4CAF50;
+    public static final int COLOR_NORMAL = 0xFFFFEB3B;
+    public static final int COLOR_BAD = 0xFFF57C00;
+    public static final int COLOR_VERY_BAD = 0xFFB71C1C;
 
     public static int getPingTextColor(int latency) {
         if (latency < 0) {
