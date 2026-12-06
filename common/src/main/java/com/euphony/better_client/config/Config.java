@@ -175,7 +175,7 @@ public class Config {
     public String posFormat = "{x}, {y}, {z}";
 
     public boolean enableWorldPlayTime = true;
-    public int worldPlayTimeColor = 0x808080;
+    public int worldPlayTimeColor = 0xFF808080;
 
     public boolean enableTrialSpawnerTimer = true;
     public boolean timerSeenThroughWalls = false;

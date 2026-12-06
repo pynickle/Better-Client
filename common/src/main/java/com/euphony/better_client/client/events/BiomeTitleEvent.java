@@ -7,6 +7,7 @@ import com.euphony.better_client.utils.mc.LevelUtils;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -17,7 +18,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Util;
@@ -28,8 +28,10 @@ import org.joml.Matrix3x2fStack;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -55,11 +57,15 @@ public class BiomeTitleEvent {
 
     private static final Path BASE_PATH = DataUtils.getDataDir();
     private static final Path BIOME_VISITS_PATH = BASE_PATH.resolve("biome_visits.json");
+    private static final Path BIOME_VISITS_TEMP_PATH = BASE_PATH.resolve("biome_visits.json.tmp");
     private static JsonObject persistedBiomeVisits = new JsonObject();
     private static boolean persistedBiomeVisitsLoaded;
     private static boolean biomeVisitSaveScheduled;
     private static boolean biomeVisitSaveDirty;
     private static String currentWorldId = "";
+    private static ResourceKey<Biome> cachedBiomeKey;
+    private static boolean cachedModNameEnabled;
+    private static Component cachedBiomeName;
 
     private BiomeTitleEvent() {
     }
@@ -98,7 +104,16 @@ public class BiomeTitleEvent {
                     if (Files.notExists(BASE_PATH)) {
                         Files.createDirectories(BASE_PATH);
                     }
-                    Files.writeString(BIOME_VISITS_PATH, JsonUtils.GSON.toJson(snapshot), StandardCharsets.UTF_8);
+                    Files.writeString(BIOME_VISITS_TEMP_PATH, JsonUtils.GSON.toJson(snapshot), StandardCharsets.UTF_8);
+                    try {
+                        Files.move(
+                                BIOME_VISITS_TEMP_PATH,
+                                BIOME_VISITS_PATH,
+                                StandardCopyOption.ATOMIC_MOVE,
+                                StandardCopyOption.REPLACE_EXISTING);
+                    } catch (AtomicMoveNotSupportedException e) {
+                        Files.move(BIOME_VISITS_TEMP_PATH, BIOME_VISITS_PATH, StandardCopyOption.REPLACE_EXISTING);
+                    }
                 } catch (IOException e) {
                     LOGGER.error("Couldn't save biome visits: ", e);
                     synchronized (BIOME_VISIT_LOCK) {
@@ -129,9 +144,12 @@ public class BiomeTitleEvent {
         String worldId = LevelUtils.getCurrentWorldKey(level);
         synchronized (BIOME_VISIT_LOCK) {
             currentWorldId = worldId;
-            if (persistedBiomeVisits.has(worldId)) {
+            if (persistedBiomeVisits.has(worldId) && persistedBiomeVisits.get(worldId).isJsonArray()) {
                 JsonArray biomes = persistedBiomeVisits.getAsJsonArray(worldId);
                 for (JsonElement elem : biomes) {
+                    if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isString()) {
+                        continue;
+                    }
                     Identifier biomeLoc = Identifier.tryParse(elem.getAsString());
                     if (biomeLoc != null) {
                         ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, biomeLoc);
@@ -173,11 +191,11 @@ public class BiomeTitleEvent {
 
         Biome currentBiome = biomeHolder.value();
 
-        if (shouldUpdateBiome(currentBiome, pos, mc)) {
+        if (shouldUpdateBiome(biomeHolder, currentBiome, pos, mc)) {
             updateBiomeDisplay(biomeHolder);
         }
 
-        if (alpha > 0) {
+        if (alpha > 0 && displayBiome != null) {
             renderBiomeTitle(guiGraphics, mc);
         }
     }
@@ -219,22 +237,21 @@ public class BiomeTitleEvent {
     }
 
     private static int calculateAlpha(int timer, int maxTime) {
-        if (maxTime == 0) return MAX_ALPHA;
-        return (int) ((float) MAX_ALPHA / maxTime * timer);
+        if (maxTime <= 0) return MAX_ALPHA;
+        return Math.clamp((int) ((float) MAX_ALPHA / maxTime * timer), 0, MAX_ALPHA);
     }
 
     private static boolean shouldRender() {
         return complete && config.isBiomeTitleEnabled();
     }
 
-    private static boolean shouldUpdateBiome(Biome currentBiome, BlockPos pos, Minecraft mc) {
+    private static boolean shouldUpdateBiome(Holder<Biome> biomeHolder, Biome currentBiome, BlockPos pos, Minecraft mc) {
         if (previousBiome == currentBiome || cooldownTime > 0 || mc.level == null) return false;
 
         boolean isUnderground = mc.level.dimensionType().hasSkyLight() && !mc.level.canSeeSky(pos);
         if (!(config.enableUndergroundUpdate || !isUnderground)) return false;
 
         if (config.enableFirstEntryOnly) {
-            Holder<Biome> biomeHolder = mc.level.getBiome(pos);
             return biomeHolder
                     .unwrapKey()
                     .map(key -> {
@@ -281,9 +298,10 @@ public class BiomeTitleEvent {
 
         Component biomeName = getBiomeName(displayBiome);
         int textWidth = font.width(biomeName);
-        int y = -font.wordWrapHeight(FormattedText.of(biomeName.getString()), 999) / 2 + config.biomeTitleYOffset;
+        int y = -font.wordWrapHeight(biomeName, 999) / 2 + config.biomeTitleYOffset;
+        int color = (config.biomeTitleColor & 0x00FFFFFF) | (alpha << 24);
 
-        guiGraphics.text(font, biomeName, (-textWidth / 2), y, config.biomeTitleColor | (alpha << 24), true);
+        guiGraphics.text(font, biomeName, (-textWidth / 2), y, color, true);
 
         pose.popMatrix();
     }
@@ -293,7 +311,12 @@ public class BiomeTitleEvent {
     }
 
     private static Component getBiomeName(ResourceKey<Biome> key) {
-        return BiomeUtils.createBiomeDisplayComponent(key, config.enableModName);
+        if (key != cachedBiomeKey || cachedModNameEnabled != config.enableModName || cachedBiomeName == null) {
+            cachedBiomeKey = key;
+            cachedModNameEnabled = config.enableModName;
+            cachedBiomeName = BiomeUtils.createBiomeDisplayComponent(key, config.enableModName);
+        }
+        return cachedBiomeName;
     }
 
     private static void ensureBiomeVisitsLoaded() {
@@ -309,9 +332,11 @@ public class BiomeTitleEvent {
             }
 
             try (Reader reader = Files.newBufferedReader(BIOME_VISITS_PATH, StandardCharsets.UTF_8)) {
-                JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-                persistedBiomeVisits = root == null ? new JsonObject() : root;
-            } catch (IOException e) {
+                JsonElement parsed = JsonParser.parseReader(reader);
+                persistedBiomeVisits = parsed != null && parsed.isJsonObject()
+                        ? parsed.getAsJsonObject()
+                        : new JsonObject();
+            } catch (IOException | JsonParseException | IllegalStateException e) {
                 persistedBiomeVisits = new JsonObject();
                 LOGGER.error("Couldn't load biome visits: ", e);
             }
