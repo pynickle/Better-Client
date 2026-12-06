@@ -24,7 +24,7 @@ public class LocalPlayerMixin {
     }
 
     @Inject(at = @At("HEAD"), method = "closeContainer")
-    public void onCloseContainer(CallbackInfo ci) {
+    private void better_client$onCloseContainer(CallbackInfo ci) {
         if (!config.enableTradingHud) return;
         TradingHudEvent.setWindowOpen(false);
     }

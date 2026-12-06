@@ -13,10 +13,12 @@ public class FullBrightnessEvent {
     private static boolean wasKeyPressed = false;
 
     public static void clientLevelPre(ClientLevel clientLevel) {
+        if (!config.enableFullBrightnessToggle) {
+            wasKeyPressed = false;
+            return;
+        }
+
         boolean isKeyPressed = BCKeyMappings.fullBrightnessToggle().isDown();
-
-        if (!config.enableFullBrightnessToggle) return;
-
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.gui.screen() != null && isInputFieldFocused(minecraft)) {
             wasKeyPressed = isKeyPressed;

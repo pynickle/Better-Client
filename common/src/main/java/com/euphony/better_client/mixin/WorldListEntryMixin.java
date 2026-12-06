@@ -2,6 +2,7 @@ package com.euphony.better_client.mixin;
 
 import com.euphony.better_client.api.IHasPlayTime;
 import com.euphony.better_client.utils.Utils;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -41,14 +42,14 @@ public class WorldListEntryMixin {
     @Final
     private LevelSummary summary;
 
-    @Redirect(
+    @ModifyExpressionValue(
             method = "getNarration",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/LevelSummary;isExperimental()Z"))
-    private boolean disableExperimentalWarning(LevelSummary instance) {
+    private boolean better_client$disableExperimentalWarning(boolean original) {
         if (config.isNoExperimentalWarningEnabled() && !config.enableExperimentalDisplay) {
             return false;
         }
-        return instance.isExperimental();
+        return original;
     }
 
     @Redirect(
@@ -58,7 +59,7 @@ public class WorldListEntryMixin {
                     value = "INVOKE",
                     target =
                             "Lnet/minecraft/world/level/storage/LevelSummary;getInfo()Lnet/minecraft/network/chat/Component;"))
-    private Component modifyInfo(LevelSummary levelSummary) {
+    private Component better_client$modifyInfo(LevelSummary levelSummary) {
         if (config.isNoExperimentalWarningEnabled() && !config.enableExperimentalDisplay) {
             if (levelSummary.info == null) {
                 levelSummary.info = this.better_client$createInfo(levelSummary);
@@ -105,7 +106,7 @@ public class WorldListEntryMixin {
     }
 
     @Inject(at = @At("TAIL"), method = "extractContent")
-    public void extractContent(
+    private void better_client$extractPlayTime(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a, CallbackInfo ci) {
         if (!config.enableWorldPlayTime) return;
 
