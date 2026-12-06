@@ -10,6 +10,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -22,12 +23,14 @@ import static com.euphony.better_client.BetterClient.config;
 
 public class TrialSpawnerTimerRenderer {
     private static final Map<Timer, CachedTimerText> TEXT_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Quaternionf REUSABLE_ROTATION = new Quaternionf();
 
     public static void drawTimer(
             Level level, BlockPos pos, PoseStack poseStack, SubmitNodeCollector nodeCollector, Camera camera) {
         if (!config.enableTrialSpawnerTimer) return;
 
-        if (Minecraft.getInstance().player == null || level == null) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || level == null) return;
 
         Timer timer = TimerHandler.getTimer(level, pos);
         if (timer == null) return;
@@ -40,38 +43,35 @@ public class TrialSpawnerTimerRenderer {
             return;
         }
 
-        Component text = better_client$getCachedTimerText(timer, remainingTicks);
-
+        CachedTimerText cachedText = getCachedTimerText(timer, remainingTicks, minecraft.font);
         int color = calculateTimerColor(timer, currentTime);
 
-        drawTextAboveBlock(text, color, poseStack, nodeCollector, camera);
+        drawTextAboveBlock(cachedText, color, poseStack, nodeCollector, camera);
     }
 
     // Based on https://github.com/Diamondgoobird/TrialSpawnerTimer/blob/1.21.9/fabric/src/main/java/com/diamondgoobird/trialspawnertimer/TimerRenderer.java
     private static void drawTextAboveBlock(
-            Component text, int color, PoseStack poseStack, SubmitNodeCollector nodeCollector, Camera camera) {
+            CachedTimerText text, int color, PoseStack poseStack, SubmitNodeCollector nodeCollector, Camera camera) {
         poseStack.pushPose();
 
         float yRot = camera.yRot();
         float xRot = camera.xRot();
 
-        Quaternionf rotation = new Quaternionf();
-        rotation.rotationYXZ((float) (-Math.PI) / 180 * (yRot - 180F), (float) Math.PI / 180 * -xRot, 0.0f);
-        poseStack.rotate(rotation);
+        REUSABLE_ROTATION.rotationYXZ((float) (-Math.PI) / 180 * (yRot - 180F), (float) Math.PI / 180 * -xRot, 0.0f);
+        poseStack.rotate(REUSABLE_ROTATION);
 
         Matrix4f matrix4f = poseStack.last().pose();
         matrix4f.rotate((float) Math.PI, 0.0F, 1.0F, 0.0F);
         matrix4f.scale(-0.025F, -0.025F, -0.025F);
 
-        int m = Minecraft.getInstance().font.width(text.getString());
         matrix4f.translateLocal(0.5f, 1f, 0.5f);
-        matrix4f.translate(1.0F - m / 2.0F, -9F, 0.0F);
+        matrix4f.translate(1.0F - text.width() / 2.0F, -9F, 0.0F);
 
         nodeCollector.submitText(
                 poseStack,
                 0.5F,
                 0.5F,
-                text.getVisualOrderText(),
+                text.visualOrder(),
                 config.enableDropShadow,
                 getDisplayMode(),
                 15728880,
@@ -90,34 +90,32 @@ public class TrialSpawnerTimerRenderer {
         if (!config.enableDynamicTimerColor) return config.timerColor;
 
         double progress = timer.getProgress(currentTime);
-
-        int color;
-
         if (progress < 0.25) {
-            color = 0xFFFF0000;
+            return 0xFFFF0000;
         } else if (progress < 0.5) {
-            color = 0xFFFF8000;
+            return 0xFFFF8000;
         } else if (progress < 0.75) {
-            color = 0xFFFFFF00;
+            return 0xFFFFFF00;
         } else {
-            color = 0xFF00FF00;
+            return 0xFF00FF00;
         }
-
-        return color;
     }
 
-    private static Component better_client$getCachedTimerText(Timer timer, long remainingTicks) {
+    private static CachedTimerText getCachedTimerText(Timer timer, long remainingTicks, Font font) {
         long remainingSeconds = TimeUtils.ticksToSeconds(remainingTicks);
         CachedTimerText cached = TEXT_CACHE.get(timer);
-        if (cached != null && cached.remainingSeconds() == remainingSeconds) {
-            return cached.text();
+        if (cached != null && cached.remainingSeconds() == remainingSeconds && cached.font() == font) {
+            return cached;
         }
 
-        Component text = Component.literal(TimeUtils.formatTicks(remainingTicks));
-        TEXT_CACHE.put(timer, new CachedTimerText(remainingSeconds, text));
-        return text;
+        String formatted = TimeUtils.formatTicks(remainingTicks);
+        FormattedCharSequence visualOrder = Component.literal(formatted).getVisualOrderText();
+        int width = font.width(formatted);
+        CachedTimerText next = new CachedTimerText(remainingSeconds, font, visualOrder, width);
+        TEXT_CACHE.put(timer, next);
+        return next;
     }
 
-    private record CachedTimerText(long remainingSeconds, Component text) {
+    private record CachedTimerText(long remainingSeconds, Font font, FormattedCharSequence visualOrder, int width) {
     }
 }

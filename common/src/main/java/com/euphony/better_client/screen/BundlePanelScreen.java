@@ -61,6 +61,7 @@ public final class BundlePanelScreen {
     private static final Identifier INVENTORY = Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
     private static final Identifier BUTTON = Identifier.withDefaultNamespace("widget/button");
     private static final Identifier BUTTON_HOVER = Identifier.withDefaultNamespace("widget/button_highlighted");
+    private static final ItemStack BUNDLE_ICON = new ItemStack(Items.BUNDLE);
     private final Minecraft minecraft = Minecraft.getInstance();
     private final InventoryScreen screen;
     private final BundlePanelSession session;
@@ -168,13 +169,19 @@ public final class BundlePanelScreen {
     }
 
     public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        updateLayout();
+        render(graphics, mouseX, mouseY, delta, true);
+    }
+
+    public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, boolean refreshLayout) {
+        if (refreshLayout || layout == null) {
+            updateLayout();
+        }
         if (!available()) return;
         graphics.nextStratum();
         if (!shown.expanded() || layout.placement() == Placement.SWITCH && !replacement) {
             Layout toggle = toggleButton();
             button(graphics, toggle, mouseX, mouseY);
-            graphics.item(new ItemStack(Items.BUNDLE), toggle.x() + 1, toggle.y() + 1);
+            graphics.item(BUNDLE_ICON, toggle.x() + 1, toggle.y() + 1);
             if (toggle.contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(text("open"), mouseX, mouseY);
             return;
         }
@@ -185,7 +192,7 @@ public final class BundlePanelScreen {
         if (close.contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(text(replacement ? "back" : "collapse_hint"), mouseX, mouseY);
         renderSearchBox(graphics, searchRect(), mouseX, mouseY, delta);
         Layout grid = grid();
-        rows = session.cells(columns);
+        rows = session.cells(columns, shown);
         int visibleRows = visibleRows(grid);
         int rowCount = rowCount();
         offset = Math.clamp(offset, 0, Math.max(0, rowCount - visibleRows));
@@ -232,7 +239,7 @@ public final class BundlePanelScreen {
         graphics.item(item, x + 1, y + 1);
         graphics.itemDecorations(minecraft.font, item, x + 1, y + 1, "");
         renderCount(graphics, entry.count(), x, y);
-        if (new Layout(layout.placement(), x, y, ROW_HEIGHT, ROW_HEIGHT).contains(mx, my)) {
+        if (containsRect(x, y, ROW_HEIGHT, ROW_HEIGHT, mx, my)) {
             graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x80FFFFFF);
             itemTooltip(graphics, item, mx, my);
         }
@@ -268,8 +275,12 @@ public final class BundlePanelScreen {
         graphics.text(minecraft.font, Language.getInstance().getVisualOrder(minecraft.font.substrByWidth(
                 item.getHoverName(), Math.max(1, capacityX - x - ROW_HEIGHT - 5))), x + ROW_HEIGHT + 2, y + 5, 0xFF303030, false);
         graphics.text(minecraft.font, capacity, capacityX, y + 5, capacityColor, false);
-        if (new Layout(layout.placement(), x, y, grid().width(), ROW_HEIGHT).contains(mx, my))
+        if (containsRect(x, y, grid().width(), ROW_HEIGHT, mx, my))
             itemTooltip(graphics, item, mx, my);
+    }
+
+    private static boolean containsRect(int x, int y, int width, int height, int mx, int my) {
+        return mx >= x && my >= y && mx < x + width && my < y + height;
     }
 
     private void itemTooltip(GuiGraphicsExtractor graphics, ItemStack item, int x, int y) {

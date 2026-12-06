@@ -24,10 +24,14 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
 
     public MinecraftBundlePanelMenu(InventoryScreen screen) { this.screen = screen; }
 
+    private boolean isValid() {
+        return minecraft.player != null && minecraft.gui.screen() == screen
+                && minecraft.player.containerMenu == screen.getMenu() && minecraft.getConnection() != null;
+    }
+
     @Override
     public Snapshot read() {
-        boolean valid = minecraft.player != null && minecraft.gui.screen() == screen
-                && minecraft.player.containerMenu == screen.getMenu() && minecraft.getConnection() != null;
+        boolean valid = isValid();
         List<Slot> slots = new ArrayList<>();
         for (net.minecraft.world.inventory.Slot slot : screen.getMenu().slots) {
             int position = slot.getContainerSlot();
@@ -62,7 +66,7 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
 
     @Override
     public void click(int id, int button) {
-        if (!read().valid()) return;
+        if (!isValid()) return;
         net.minecraft.world.inventory.Slot slot = screen.getMenu().getSlot(id);
         // A transfer is many clicks; vanilla would play a bundle sound per item and exhaust the
         // sound pool, so the panel's own clicks stay silent.

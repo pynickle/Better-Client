@@ -552,9 +552,13 @@ public final class BundlePanelSession {
 
     /** Keep occupied cells in place during input; append discoveries and compact only when idle. */
     public List<Cell> cells(int columns) {
+        return cells(columns, state());
+    }
+
+    /** Same as {@link #cells(int)} but reuses an already-computed {@link State} for this frame. */
+    public List<Cell> cells(int columns, State state) {
         if (columns < 1) throw new IllegalArgumentException("columns must be positive");
         if (cellColumns != columns) { visibleCells = List.of(); cellColumns = columns; }
-        State state = state();
         List<Cell> next = new ArrayList<>();
         if (view == View.MERGED) {
             for (Entry entry : state.entries()) next.add(new Cell(entry, null, -1, false));

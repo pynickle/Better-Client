@@ -27,7 +27,7 @@ public abstract class BundlePanelInventoryScreenMixin extends Screen {
         BundlePanelScreen panel = BundlePanelEvent.panel(screen);
         if (panel != null && panel.replacesInventory()) {
             screen.extractBackground(graphics, x, y, delta);
-            panel.render(graphics, x, y, delta);
+            panel.render(graphics, x, y, delta, false);
             graphics.nextStratum();
             screen.extractCarriedItem(graphics, x, y);
             ci.cancel();
@@ -38,7 +38,7 @@ public abstract class BundlePanelInventoryScreenMixin extends Screen {
     private void better_client$renderSidebar(GuiGraphicsExtractor graphics, int x, int y, float delta, CallbackInfo ci) {
         BundlePanelScreen panel = BundlePanelEvent.panel((InventoryScreen) (Object) this);
         if (panel != null) {
-            panel.render(graphics, x, y, delta);
+            panel.render(graphics, x, y, delta, false);
             graphics.nextStratum();
             ((InventoryScreen) (Object) this).extractCarriedItem(graphics, x, y);
         }
