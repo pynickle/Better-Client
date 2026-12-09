@@ -6,8 +6,8 @@ All actively maintained Minecraft versions of **Better Client** live in this rep
 
 | Minecraft Version | Branch | Java | Gradle | Loom Plugin | Loaders | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `26.3` | `master` | Java 25 | `9.9.0` | `loom-no-remap` (`1.17-SNAPSHOT`) | Fabric, NeoForge | Primary development branch |
-| `26.1`–`26.1.2` | `mc-26.1.2` | Java 25 | `9.9.0` | `loom-no-remap` (`1.17-SNAPSHOT`) | Fabric, NeoForge | Full feature parity with `master` |
+| `26.3` | `master` | Java 25 | `9.9.3` | `loom-no-remap` (`1.17-SNAPSHOT`) | Fabric, NeoForge | Primary development branch |
+| `26.1`–`26.1.2` | `mc-26.1.2` | Java 25 | `9.9.3` | `loom-no-remap` (`1.17-SNAPSHOT`) | Fabric, NeoForge | Full feature parity with `master` |
 | `1.21.1` | `mc-1.21.1` | Java 21 | `8.14.5` | `loom` (`1.13-SNAPSHOT`, remapped + Parchment) | Fabric, NeoForge | No Bundle Panel (requires 1.21.2+ bundle selection) |
 
 > Versions `1.21.2` through `1.21.10` are no longer maintained.
@@ -63,7 +63,7 @@ Full feature parity. Only vanilla API and input-backend deltas differ:
 3. Verify on each modified branch:
    - `./gradlew :fabric:build :neoforge:build :common:test`
    - On `mc-1.21.1`, verify `:fabric:remapJar` and `:neoforge:remapJar` produce zero `Cannot remap ...` warnings.
-   - Keep Gradle 9 branches pinned to Gradle `9.9.0`.
+   - Keep Gradle 9 branches pinned to Gradle `9.9.3`.
 4. Commit using Conventional Commits (`type(scope): description`).
 
 ## Release CI
