@@ -13,12 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = AbstractContainerScreen.class, priority = 2000)
 public abstract class BundlePanelContainerScreenMixin {
-    @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
-    private void better_client$scrollPanel(double x, double y, double sx, double sy, CallbackInfoReturnable<Boolean> cir) {
-        BundlePanelScreen panel = BundlePanelEvent.panel((Screen) (Object) this);
-        if (panel != null && panel.mouseScrolled(x, y, sy)) cir.setReturnValue(true);
-    }
-
     @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
     private void better_client$releasePanel(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
         BundlePanelScreen panel = BundlePanelEvent.panel((Screen) (Object) this);

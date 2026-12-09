@@ -6,8 +6,8 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -107,7 +107,7 @@ public class WorldListEntryMixin {
 
     @Inject(at = @At("TAIL"), method = "extractContent")
     private void better_client$extractPlayTime(
-            GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a, CallbackInfo ci) {
+            GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
         if (!config.enableWorldPlayTime) return;
 
         if (!(this.summary instanceof IHasPlayTime hasPlayTime)) return;
@@ -136,7 +136,7 @@ public class WorldListEntryMixin {
         int color = ARGB.opaque(config.worldPlayTimeColor);
 
         graphics.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 WORLD_PLAY_TIME_ICON,
                 renderX,
                 renderY,

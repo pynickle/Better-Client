@@ -9,12 +9,15 @@ import com.euphony.better_client.service.BundleUpPlan.BundleUpSlot;
 import com.euphony.better_client.service.BundleUpPlan.BundleUpSlotContents;
 import com.euphony.better_client.service.BundleUpPlan.BundleUpWeight;
 import com.euphony.better_client.service.QuietClicks;
+import com.euphony.better_client.utils.mc.ScreenUtils;
 import com.mojang.serialization.DataResult;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.ItemTags;
@@ -45,7 +48,8 @@ public class BundleUpEvent {
             return;
         }
 
-        Slot hoveredSlot = containerScreen.hoveredSlot;
+        SlotWidget hoveredWidget = containerScreen.getHoveredSlot();
+        Slot hoveredSlot = hoveredWidget == null ? null : hoveredWidget.slot();
         if (hoveredSlot == null) {
             return;
         }
@@ -71,7 +75,7 @@ public class BundleUpEvent {
         }
         if (result.playFailureSound()) {
             // Keep the single failure cue audible even while synthetic clicks are being suppressed.
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BUNDLE_INSERT_FAIL, 1.0F, 1.0F));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.BUNDLE_INSERT_FAIL), 1.0F, 1.0F));
         }
     }
 
@@ -142,10 +146,12 @@ public class BundleUpEvent {
     }
 
     private static void insertIntoBundle(AbstractContainerScreen<?> screen, Slot bundleSlot, Slot targetSlot) {
-        screen.slotClicked(bundleSlot, bundleSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
-        screen.slotClicked(targetSlot, targetSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
+        SlotWidget bundleWidget = ScreenUtils.findSlotWidget(screen, bundleSlot);
+        SlotWidget targetWidget = ScreenUtils.findSlotWidget(screen, targetSlot);
+        screen.slotClicked(bundleWidget, bundleSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
+        screen.slotClicked(targetWidget, targetSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
         if (!screen.getMenu().getCarried().isEmpty()) {
-            screen.slotClicked(bundleSlot, bundleSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
+            screen.slotClicked(bundleWidget, bundleSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
         }
     }
 }

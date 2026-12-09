@@ -2,9 +2,9 @@ package com.euphony.better_client.screen.widget;
 
 import com.euphony.better_client.utils.Utils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.WidgetSprites;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 public class FastTradingButton extends ImageButton {
@@ -18,9 +18,9 @@ public class FastTradingButton extends ImageButton {
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor guiGraphics, int i, int j, float f) {
-        Identifier sprite = this.sprites.get(this.isActive(), this.isHoveredOrFocused());
+    public void extractContents(GuiGraphicsExtractor guiGraphics) {
+        Identifier sprite = this.sprites.get(this.isActive(), this.isHighlighted());
         guiGraphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED, sprite, this.getX(), this.getY(), this.width, this.height);
+                GuiPipeline.TEXTURED, sprite, this.getX(), this.getY(), this.width, this.height);
     }
 }

@@ -6,15 +6,15 @@ All actively maintained Minecraft versions of **Better Client** live in this rep
 
 | Minecraft Version | Branch | Java | Gradle | Loom Plugin | Loaders | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `26.3` | `master` | Java 25 | `9.9.3` | `loom-no-remap` (`1.17-SNAPSHOT`) | Fabric, NeoForge | Primary development branch |
+| `26.4` | `master` | Java 25 | `9.9.3` | `loom-no-remap` (`1.17-SNAPSHOT`) | Fabric, NeoForge | Primary development branch |
 | `26.1`–`26.1.2` | `mc-26.1.2` | Java 25 | `9.9.3` | `loom-no-remap` (`1.17-SNAPSHOT`) | Fabric, NeoForge | Full feature parity with `master` |
 | `1.21.1` | `mc-1.21.1` | Java 21 | `8.14.5` | `loom` (`1.13-SNAPSHOT`, remapped + Parchment) | Fabric, NeoForge | No Bundle Panel (requires 1.21.2+ bundle selection) |
 
-> Versions `1.21.2` through `1.21.10` are no longer maintained.
+> Versions `1.21.2` through `1.21.11`, `26.2`, and `26.3` are no longer maintained.
 
 ## Building & Testing Per Branch
 
-- **`master` (`26.3`) and `mc-26.1.2` (`26.1.2`)** — require **Java 25**:
+- **`master` (`26.4`) and `mc-26.1.2` (`26.1.2`)** — require **Java 25**:
   ```bash
   ./gradlew :common:compileJava :fabric:compileJava :neoforge:compileJava :common:test
   ./gradlew :fabric:build :neoforge:build
@@ -27,20 +27,26 @@ All actively maintained Minecraft versions of **Better Client** live in this rep
 
 ## Intentional Version Differences
 
-### `master` (`26.3`) vs `mc-26.1.2` (`26.1.2`)
+### `master` (`26.4`) vs `mc-26.1.2` (`26.1.2`)
 
 Full feature parity. Only vanilla API and input-backend deltas differ:
 
-- `net.minecraft.client.gui.Hud` (`26.3`) vs `net.minecraft.client.gui.Gui` (`26.1.2`)
-- `minecraft.gui.screen()` / `minecraft.gui.setScreen(...)` (`26.3`) vs `minecraft.screen` / `minecraft.setScreen(...)` (`26.1.2`)
-- `minecraft.gui.hud.isHidden()` (`26.3`) vs `minecraft.options.hideGui` (`26.1.2`)
-- `GameRenderer#nightVisionScale` (`26.3`) vs `GameRenderer#getNightVisionScale` (`26.1.2`)
-- `Minecraft#pauseGame` calls `Gui#setPauseScreen` (`26.3`) vs `Minecraft#setScreen` (`26.1.2`)
-- `InputConstants.Type.KEYBOARD` & SDL3 (`26.3`) vs `InputConstants.Type.KEYSYM` & GLFW (`26.1.2`)
-- `EntityTypes` (`26.3`) vs `EntityType` (`26.1.2`)
-- `BundleContents#itemCopies()` / `asMutable()` (`26.3`) vs `itemCopyStream()` / `new BundleContents.Mutable(...)` (`26.1.2`)
-- `PoseStack#rotate` (`26.3`) vs `PoseStack#mulPose` (`26.1.2`)
-- `neoforge.mods.toml`: `iconFile` (`26.3`) vs `logoFile` (`26.1.2`)
+- `net.minecraft.client.gui.Hud` (`26.4`) vs `net.minecraft.client.gui.Gui` (`26.1.2`)
+- `minecraft.gui.screen()` / `minecraft.gui.setScreen(...)` (`26.4`) vs `minecraft.screen` / `minecraft.setScreen(...)` (`26.1.2`)
+- `minecraft.gui.hud.isHidden()` (`26.4`) vs `minecraft.options.hideGui` (`26.1.2`)
+- `GuiPipeline.TEXTURED` and single-argument `extractRenderState(GuiGraphicsExtractor)` / `extractContents(GuiGraphicsExtractor)` (`26.4`) vs `RenderPipelines.GUI_TEXTURED` and `(graphics, mouseX, mouseY, delta)` (`26.1.2`)
+- `SlotWidget` / `SlotGroup` & `AbstractContainerScreen#getHoveredSlot()` / `slotClicked(SlotWidget, ...)` (`26.4`) vs `AbstractContainerScreen#hoveredSlot` / `extractSlot` / `slotClicked(Slot, ...)` (`26.1.2`)
+- `BuiltInClientRegistries` / `ClientRegistries` (`26.4`) vs `SelectItemModelProperties.ID_MAPPER` / `RegisterSelectItemModelPropertyEvent` (`26.1.2`)
+- `ClientSuggestionContext#customTabSuggestions` (`26.4`) vs `ClientSuggestionProvider#getCustomTabSuggestions` (`26.1.2`)
+- `MerchantScreen.TradeOfferButton#extractButtonArrows` & `selectedOfferIndex` (`26.4`) vs `MerchantScreen#extractButtonArrows` & `shopItem` (`26.1.2`)
+- `PlayerTabOverlay#extractContents` (`26.4`) vs `PlayerTabOverlay#extractRenderState` (`26.1.2`)
+- `GameRenderer#nightVisionScale` (`26.4`) vs `GameRenderer#getNightVisionScale` (`26.1.2`)
+- `Minecraft#pauseGame` calls `Gui#setPauseScreen` (`26.4`) vs `Minecraft#setScreen` (`26.1.2`)
+- `InputConstants.Type.KEYBOARD` & SDL3 (`26.4`) vs `InputConstants.Type.KEYSYM` & GLFW (`26.1.2`)
+- `EntityTypes` (`26.4`) vs `EntityType` (`26.1.2`)
+- `BundleContents#itemCopies()` / `asMutable()` (`26.4`) vs `itemCopyStream()` / `new BundleContents.Mutable(...)` (`26.1.2`)
+- `PoseStack#rotate` (`26.4`) vs `PoseStack#mulPose` (`26.1.2`)
+- `neoforge.mods.toml`: `iconFile` (`26.4`) vs `logoFile` (`26.1.2`)
 
 ### `mc-1.21.1` (`1.21.1`)
 
@@ -58,7 +64,7 @@ Full feature parity. Only vanilla API and input-backend deltas differ:
 
 ## Backport Workflow
 
-1. Implement and test changes on `master` (`26.3`) first.
+1. Implement and test changes on `master` (`26.4`) first.
 2. Backport to `mc-26.1.2` and `mc-1.21.1` as needed (skipping Bundle Panel changes on `mc-1.21.1`).
 3. Verify on each modified branch:
    - `./gradlew :fabric:build :neoforge:build :common:test`

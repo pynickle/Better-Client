@@ -4,7 +4,6 @@ import com.euphony.better_client.client.events.BundlePanelEvent;
 import com.euphony.better_client.screen.BundlePanelScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
-import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,12 +30,6 @@ public abstract class BundlePanelRecipeBookScreenMixin {
     private void better_client$keyPanel(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         BundlePanelScreen panel = BundlePanelEvent.panel((Screen) (Object) this);
         if (panel != null && panel.keyPressed(event)) cir.setReturnValue(true);
-    }
-
-    @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
-    private void better_client$typePanel(CharacterEvent event, CallbackInfoReturnable<Boolean> cir) {
-        BundlePanelScreen panel = BundlePanelEvent.panel((Screen) (Object) this);
-        if (panel != null && panel.charTyped(event)) cir.setReturnValue(true);
     }
 
     @Inject(method = "isInputCaptured", at = @At("RETURN"), cancellable = true)

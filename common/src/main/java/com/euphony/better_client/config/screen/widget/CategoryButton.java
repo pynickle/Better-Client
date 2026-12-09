@@ -2,9 +2,9 @@ package com.euphony.better_client.config.screen.widget;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.WidgetSprites;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -30,10 +30,10 @@ public class CategoryButton extends Button {
     }
 
     @Override
-    public void extractContents(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    public void extractContents(@NotNull GuiGraphicsExtractor guiGraphics) {
         guiGraphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
-                SPRITES.get(this.active, this.isHoveredOrFocused()),
+                GuiPipeline.TEXTURED,
+                SPRITES.get(this.active, this.isHighlighted()),
                 this.getX(),
                 this.getY(),
                 this.getWidth(),
@@ -41,7 +41,7 @@ public class CategoryButton extends Button {
 
         Minecraft mc = Minecraft.getInstance();
         guiGraphics.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 this.iconTexture,
                 this.getX() + 5,
                 this.getY() + 2,

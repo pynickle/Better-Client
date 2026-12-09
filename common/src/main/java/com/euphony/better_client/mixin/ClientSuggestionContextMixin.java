@@ -4,7 +4,7 @@ import com.euphony.better_client.utils.mc.ChatMentionUtils;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.client.multiplayer.ClientSuggestionContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -15,9 +15,9 @@ import java.util.Set;
 
 import static com.euphony.better_client.BetterClient.config;
 
-@Mixin(ClientSuggestionProvider.class)
-public abstract class ClientSuggestionProviderMixin {
-    @ModifyReturnValue(method = "getCustomTabSuggestions", at = @At("RETURN"))
+@Mixin(ClientSuggestionContext.class)
+public abstract class ClientSuggestionContextMixin {
+    @ModifyReturnValue(method = "customTabSuggestions", at = @At("RETURN"))
     private Collection<String> better_client$appendMentionSuggestions(Collection<String> original) {
         if (!config.enableChatMentionAutocomplete) {
             return original;

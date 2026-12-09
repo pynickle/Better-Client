@@ -4,11 +4,10 @@ import com.euphony.better_client.service.TradingHudLayout;
 import com.euphony.better_client.service.TradingHudLayout.Frame;
 import com.euphony.better_client.service.TradingHudLayout.PlacedCaption;
 import com.euphony.better_client.utils.data.MerchantInfo;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
 import net.minecraft.world.entity.player.Player;
@@ -29,7 +28,7 @@ public class TradingHudRenderer {
     private static final Identifier DISCOUNT_STRIKETHROUGH_SPRITE =
             Identifier.withDefaultNamespace("container/villager/discount_strikethrough");
 
-    public static void renderHud(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
+    public static void renderHud(GuiGraphicsExtractor guiGraphics) {
         if (!config.enableTradingHud) return;
 
         Minecraft minecraft = Minecraft.getInstance();
@@ -89,7 +88,7 @@ public class TradingHudRenderer {
     private static void extractButtonArrows(
             GuiGraphicsExtractor guiGraphics, MerchantOffer offer, int arrowX, int itemY) {
         Identifier sprite = offer.isOutOfStock() ? TRADE_ARROW_OUT_OF_STOCK_SPRITE : TRADE_ARROW_SPRITE;
-        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, arrowX, itemY + 3, 10, 9);
+        guiGraphics.blitSprite(GuiPipeline.TEXTURED, sprite, arrowX, itemY + 3, 10, 9);
     }
 
     private static void extractAndDecorateCostA(
@@ -100,7 +99,7 @@ public class TradingHudRenderer {
         } else {
             guiGraphics.itemDecorations(font, baseCost, x, y, baseCost.getCount() == 1 ? "1" : null);
             guiGraphics.itemDecorations(font, realCost, x + 14, y, realCost.getCount() == 1 ? "1" : null);
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, DISCOUNT_STRIKETHROUGH_SPRITE, x + 7, y + 12, 9, 2);
+            guiGraphics.blitSprite(GuiPipeline.TEXTURED, DISCOUNT_STRIKETHROUGH_SPRITE, x + 7, y + 12, 9, 2);
         }
     }
 }

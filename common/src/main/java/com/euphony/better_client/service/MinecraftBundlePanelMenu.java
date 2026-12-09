@@ -1,6 +1,8 @@
 package com.euphony.better_client.service;
 
+import com.euphony.better_client.utils.mc.ScreenUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
@@ -68,9 +70,10 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
     public void click(int id, int button) {
         if (!isValid()) return;
         net.minecraft.world.inventory.Slot slot = screen.getMenu().getSlot(id);
+        SlotWidget slotWidget = ScreenUtils.findSlotWidget(screen, slot);
         // A transfer is many clicks; vanilla would play a bundle sound per item and exhaust the
         // sound pool, so the panel's own clicks stay silent.
-        QuietClicks.run(() -> ((AbstractContainerScreen<?>) screen).slotClicked(slot, id, button, ContainerInput.PICKUP));
+        QuietClicks.run(() -> ((AbstractContainerScreen<?>) screen).slotClicked(slotWidget, id, button, ContainerInput.PICKUP));
     }
 
     @Override

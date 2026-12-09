@@ -2,18 +2,16 @@ package com.euphony.better_client.client.renderer;
 
 import com.euphony.better_client.config.option.PotionBarPos;
 import com.euphony.better_client.service.AmbientEffectVisibility;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -95,7 +93,7 @@ public class PotionBarRenderer {
     private PotionBarRenderer() {
     }
 
-    public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    public static void render(GuiGraphicsExtractor graphics) {
         if (!config.enablePotionBar) return;
 
         Minecraft minecraft = Minecraft.getInstance();
@@ -174,7 +172,7 @@ public class PotionBarRenderer {
         if (config.potionBarPos != PotionBarPos.CUSTOM) {
             x += config.potionBarXOffset;
         }
-        return Mth.clamp(x, 0, Math.max(0, screenWidth - hudWidth));
+        return Math.clamp(x, 0, Math.max(0, screenWidth - hudWidth));
     }
 
     private static int better_client$getY(Minecraft minecraft, int hudHeight) {
@@ -187,7 +185,7 @@ public class PotionBarRenderer {
         if (config.potionBarPos != PotionBarPos.CUSTOM) {
             y += config.getPotionBarYOffset();
         }
-        return Mth.clamp(y, 0, Math.max(0, screenHeight - hudHeight));
+        return Math.clamp(y, 0, Math.max(0, screenHeight - hudHeight));
     }
 
     private static void better_client$drawRow(
@@ -195,7 +193,7 @@ public class PotionBarRenderer {
         graphics.fill(x, y, x + ROW_WIDTH, y + ROW_HEIGHT, BACKGROUND_COLOR);
         graphics.outline(x, y, ROW_WIDTH, ROW_HEIGHT, BORDER_COLOR);
         graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 Hud.getMobEffectSprite(effect.getEffect()),
                 x + 3,
                 y + 3,
@@ -251,7 +249,7 @@ public class PotionBarRenderer {
         int maxDuration = better_client$maxDurations.getOrDefault(key, effect.getDuration());
         if (maxDuration <= 0) return 0.0F;
 
-        return Mth.clamp((float) effect.getDuration() / maxDuration, 0.0F, 1.0F);
+        return Math.clamp((float) effect.getDuration() / maxDuration, 0.0F, 1.0F);
     }
 
     private static int better_client$getBarColor(MobEffectInstance effect) {

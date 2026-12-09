@@ -30,7 +30,7 @@ public abstract class PlayerTabOverlayMixin {
     protected abstract void extractPingIcon(
             GuiGraphicsExtractor graphics, int slotWidth, int xo, int yo, PlayerInfo info);
 
-    @ModifyConstant(method = "extractRenderState", constant = @Constant(intValue = 13))
+    @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 13))
     private int better_client$modifySlotWidthConstant(int original) {
         if (!config.enableBetterPingDisplay) {
             return original;
@@ -40,7 +40,7 @@ public abstract class PlayerTabOverlayMixin {
     }
 
     @Redirect(
-            method = "extractRenderState",
+            method = "extractContents",
             at =
             @At(
                     value = "INVOKE",

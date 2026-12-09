@@ -1,7 +1,6 @@
 package com.euphony.better_client.mixin;
 
 import com.euphony.better_client.service.NewItemMarker;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.world.entity.player.Inventory;
@@ -25,7 +24,6 @@ public class HudMixin {
             GuiGraphicsExtractor graphics,
             int x,
             int y,
-            DeltaTracker deltaTracker,
             Player player,
             ItemStack itemStack,
             int seed,

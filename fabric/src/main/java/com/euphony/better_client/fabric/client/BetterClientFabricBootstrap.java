@@ -17,7 +17,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.core.Registry;
 
 public final class BetterClientFabricBootstrap {
     private BetterClientFabricBootstrap() {
@@ -41,7 +42,10 @@ public final class BetterClientFabricBootstrap {
     }
 
     private static void registerItemProperties() {
-        SelectItemModelProperties.ID_MAPPER.put(Utils.prefix("variant"), AxolotlBucketVariant.TYPE);
+        Registry.register(
+                BuiltInClientRegistries.SELECT_ITEM_MODEL_PROPERTY_TYPE,
+                Utils.prefix("variant"),
+                AxolotlBucketVariant.TYPE);
     }
 
     private static void registerKeyMappings() {

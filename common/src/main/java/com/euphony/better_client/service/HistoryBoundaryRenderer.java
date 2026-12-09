@@ -176,7 +176,7 @@ public final class HistoryBoundaryRenderer {
         }
         double fade = 1.0 - (ticks - addedTime) / 200.0;
         fade *= 10.0;
-        fade = Mth.clamp(fade, 0.0, 1.0);
+        fade = Math.clamp(fade, 0.0, 1.0);
         fade *= fade;
         return (float) fade;
     }

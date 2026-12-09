@@ -55,9 +55,9 @@
     [
       "semantic-release-minecraft",
       {
-        "game_versions": ["26.3"],
+        "game_versions": ["26.4"],
         "mod_loaders": "${ loader }",
-        "display_name": "[${ name } 26.3] ${ nextRelease.version }",
+        "display_name": "[${ name } 26.4] ${ nextRelease.version }",
         "glob": "${ loader }/build/libs/better_client-${ nextRelease.version }.jar",
         "dependencies": [
           {

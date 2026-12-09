@@ -13,11 +13,11 @@ All actively maintained Minecraft versions are managed in this repository (see [
 
 | Minecraft Version | Branch | Java | Loaders | Status |
 | --- | --- | --- | --- | --- |
-| `26.3` | `master` | Java 25 | Fabric, NeoForge | Active (Primary) |
+| `26.4` | `master` | Java 25 | Fabric, NeoForge | Active (Primary) |
 | `26.1`–`26.1.2` | `mc-26.1.2` | Java 25 | Fabric, NeoForge | Active |
 | `1.21.1` | `mc-1.21.1` | Java 21 | Fabric, NeoForge | Active (without Bundle Panel) |
 
-> Versions 1.21.2 through 1.21.10 are no longer maintained and are not recommended due to known performance issues.
+> Versions 1.21.2 through 1.21.11, 26.2, and 26.3 are no longer maintained.
 
 ## Configuration & Dependencies
 
@@ -28,7 +28,7 @@ All actively maintained Minecraft versions are managed in this repository (see [
 
 ## Development & Building
 
-- This branch (`master`) targets **Minecraft 26.3** on **Java 25** (Architectury multi-loader layout: `common`, `fabric`, `neoforge`).
+- This branch (`master`) targets **Minecraft 26.4** on **Java 25** (Architectury multi-loader layout: `common`, `fabric`, `neoforge`).
 - Compile all modules and run unit tests:
 
 ```bash

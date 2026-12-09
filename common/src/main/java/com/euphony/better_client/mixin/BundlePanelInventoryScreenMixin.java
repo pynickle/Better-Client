@@ -5,6 +5,7 @@ import com.euphony.better_client.screen.BundlePanelScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,25 +23,25 @@ public abstract class BundlePanelInventoryScreenMixin extends Screen {
     }
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void better_client$renderReplacement(GuiGraphicsExtractor graphics, int x, int y, float delta, CallbackInfo ci) {
+    private void better_client$renderReplacement(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         InventoryScreen screen = (InventoryScreen) (Object) this;
         BundlePanelScreen panel = BundlePanelEvent.panel(screen);
         if (panel != null && panel.replacesInventory()) {
-            screen.extractBackground(graphics, x, y, delta);
-            panel.render(graphics, x, y, delta, false);
+            screen.extractBackground(graphics);
+            panel.render(graphics, false);
             graphics.nextStratum();
-            screen.extractCarriedItem(graphics, x, y);
+            screen.extractCarriedItem(graphics);
             ci.cancel();
         }
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void better_client$renderSidebar(GuiGraphicsExtractor graphics, int x, int y, float delta, CallbackInfo ci) {
+    private void better_client$renderSidebar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         BundlePanelScreen panel = BundlePanelEvent.panel((InventoryScreen) (Object) this);
         if (panel != null) {
-            panel.render(graphics, x, y, delta, false);
+            panel.render(graphics, false);
             graphics.nextStratum();
-            ((InventoryScreen) (Object) this).extractCarriedItem(graphics, x, y);
+            ((InventoryScreen) (Object) this).extractCarriedItem(graphics);
         }
     }
 
@@ -48,5 +49,19 @@ public abstract class BundlePanelInventoryScreenMixin extends Screen {
     private void better_client$tickPanel(CallbackInfo ci) {
         BundlePanelScreen panel = BundlePanelEvent.panel((InventoryScreen) (Object) this);
         if (panel != null) panel.tick();
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double sx, double sy) {
+        BundlePanelScreen panel = BundlePanelEvent.panel((InventoryScreen) (Object) this);
+        if (panel != null && panel.mouseScrolled(x, y, sy)) return true;
+        return super.mouseScrolled(x, y, sx, sy);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        BundlePanelScreen panel = BundlePanelEvent.panel((InventoryScreen) (Object) this);
+        if (panel != null && panel.charTyped(event)) return true;
+        return super.charTyped(event);
     }
 }

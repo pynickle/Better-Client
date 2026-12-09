@@ -3,8 +3,8 @@ package com.euphony.better_client.mixin;
 import com.euphony.better_client.screen.widget.FastTradingButton;
 import com.euphony.better_client.utils.mc.ItemUtils;
 import com.euphony.better_client.utils.mc.KeyUtils;
+import com.euphony.better_client.utils.mc.ScreenUtils;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
@@ -14,6 +14,7 @@ import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -29,7 +30,7 @@ import static com.euphony.better_client.BetterClient.config;
 @Mixin(MerchantScreen.class)
 public abstract class MerchantScreenMixin extends AbstractContainerScreen<MerchantMenu> {
     @Shadow
-    private int shopItem;
+    private int selectedOfferIndex;
 
     @Unique
     private int better_client$tradeState = 0;
@@ -55,8 +56,8 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
 
         this.better_client$fastTradingButton = new FastTradingButton(i + 247, j + 37, 18, 18, (button) -> {
             if (this.minecraft.getConnection() == null) return;
-            this.menu.setSelectionHint(this.shopItem);
-            this.minecraft.getConnection().send(new ServerboundSelectTradePacket(this.shopItem));
+            this.menu.setSelectionHint(this.selectedOfferIndex);
+            this.minecraft.getConnection().send(new ServerboundSelectTradePacket(this.selectedOfferIndex));
             better_client$tradeState = 1;
         });
         this.better_client$lastCachedShopItem = -1;
@@ -75,13 +76,13 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
         if (this.minecraft.player == null) return;
 
         MerchantOffers offers = this.menu.getOffers();
-        if (this.shopItem < 0 || this.shopItem >= offers.size()) {
+        if (this.selectedOfferIndex < 0 || this.selectedOfferIndex >= offers.size()) {
             this.better_client$tradeState = 0;
             return;
         }
 
         Inventory inventory = this.minecraft.player.getInventory();
-        MerchantOffer merchantOffer = offers.get(this.shopItem);
+        MerchantOffer merchantOffer = offers.get(this.selectedOfferIndex);
         ItemStack sellItem = merchantOffer.getResult();
         boolean inactiveAlt = better_client$isInactiveAlt(sellItem);
 
@@ -104,12 +105,12 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
             }
         }
 
-        if (this.better_client$lastCachedShopItem != this.shopItem
+        if (this.better_client$lastCachedShopItem != this.selectedOfferIndex
                 || this.better_client$lastCachedInactiveAlt != inactiveAlt
                 || this.better_client$lastCachedOffer != merchantOffer) {
             Component tradeDescription = better_client$generateTradeDescription(merchantOffer, inactiveAlt);
             this.better_client$fastTradingButton.setTooltip(Tooltip.create(tradeDescription));
-            this.better_client$lastCachedShopItem = this.shopItem;
+            this.better_client$lastCachedShopItem = this.selectedOfferIndex;
             this.better_client$lastCachedInactiveAlt = inactiveAlt;
             this.better_client$lastCachedOffer = merchantOffer;
         }
@@ -129,7 +130,7 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
                 }
                 case 2 -> {
                     if (!this.menu.getSlot(2).getItem().isEmpty()) {
-                        slotClicked(this.menu.getSlot(2), 2, 0, ContainerInput.QUICK_MOVE);
+                        better_client$clickSlot(2, ContainerInput.QUICK_MOVE);
                         better_client$tradeState = 3;
                     } else {
                         better_client$tradeState = 4;
@@ -144,10 +145,10 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
                 }
                 case 4 -> {
                     if (!this.menu.getSlot(0).getItem().isEmpty()) {
-                        slotClicked(this.menu.getSlot(0), 0, 0, ContainerInput.QUICK_MOVE);
+                        better_client$clickSlot(0, ContainerInput.QUICK_MOVE);
                     }
                     if (!this.menu.getSlot(1).getItem().isEmpty()) {
-                        slotClicked(this.menu.getSlot(1), 1, 0, ContainerInput.QUICK_MOVE);
+                        better_client$clickSlot(1, ContainerInput.QUICK_MOVE);
                     }
                     better_client$tradeState = 0;
                 }
@@ -157,12 +158,18 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
     }
 
     @Unique
+    private void better_client$clickSlot(int slotIndex, ContainerInput containerInput) {
+        Slot slot = this.menu.getSlot(slotIndex);
+        slotClicked(ScreenUtils.findSlotWidget(this, slot), slotIndex, 0, containerInput);
+    }
+
+    @Unique
     private void better_client$fillSlot(int targetSlotIndex, ItemStack requiredItem) {
         int maxStackSize = requiredItem.getMaxStackSize();
         ItemStack existing = this.menu.getSlot(targetSlotIndex).getItem();
         if (!existing.isEmpty()) {
             if (!ItemStack.isSameItemSameComponents(requiredItem, existing)) {
-                slotClicked(this.menu.getSlot(targetSlotIndex), targetSlotIndex, 0, ContainerInput.QUICK_MOVE);
+                better_client$clickSlot(targetSlotIndex, ContainerInput.QUICK_MOVE);
                 if (!this.menu.getSlot(targetSlotIndex).getItem().isEmpty()) {
                     return;
                 }
@@ -177,11 +184,11 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
                 continue;
             }
 
-            slotClicked(this.menu.getSlot(i), i, 0, ContainerInput.PICKUP);
-            slotClicked(this.menu.getSlot(targetSlotIndex), targetSlotIndex, 0, ContainerInput.PICKUP);
+            better_client$clickSlot(i, ContainerInput.PICKUP);
+            better_client$clickSlot(targetSlotIndex, ContainerInput.PICKUP);
 
             if (!this.menu.getCarried().isEmpty()) {
-                slotClicked(this.menu.getSlot(i), i, 0, ContainerInput.PICKUP);
+                better_client$clickSlot(i, ContainerInput.PICKUP);
                 break;
             }
             if (this.menu.getSlot(targetSlotIndex).getItem().getCount() >= maxStackSize) {
@@ -235,24 +242,5 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
 
     public MerchantScreenMixin(MerchantMenu abstractContainerMenu, Inventory inventory, Component component) {
         super(abstractContainerMenu, inventory, component);
-    }
-
-    @Inject(
-            method =
-                    "extractButtonArrows(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/item/trading/MerchantOffer;II)V",
-            at = @At("TAIL"))
-    private void better_client$injectExtractButtonArrows(
-            GuiGraphicsExtractor graphics, MerchantOffer offer, int xo, int decorHeight, CallbackInfo ci) {
-        if (config.enableDisplayRemainingSales) {
-            int remainingUses = Math.max(0, offer.getMaxUses() - offer.getUses());
-
-            graphics.pose().pushMatrix();
-
-            graphics.pose().translate(xo + 61, decorHeight + 11);
-            graphics.pose().scale(0.6F, 0.6F);
-            graphics.text(this.font, String.valueOf(remainingUses), 0, 0, 0xFFFFFFFF, false);
-
-            graphics.pose().popMatrix();
-        }
     }
 }

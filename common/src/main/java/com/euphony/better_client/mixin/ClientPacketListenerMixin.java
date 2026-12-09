@@ -39,11 +39,11 @@ public class ClientPacketListenerMixin {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null
                 || minecraft.level == null
-                || packet.getPlayerId() != minecraft.player.getId()) {
+                || packet.playerId() != minecraft.player.getId()) {
             return;
         }
 
-        Entity entity = minecraft.level.getEntity(packet.getItemId());
+        Entity entity = minecraft.level.getEntity(packet.itemId());
         if (entity instanceof ItemEntity itemEntity) {
             NewItemMarker.markPickup(minecraft.player.getInventory(), itemEntity.getItem());
         }

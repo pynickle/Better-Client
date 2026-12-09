@@ -7,10 +7,11 @@ import com.euphony.better_client.client.renderer.TotemBarRenderer;
 import com.euphony.better_client.client.renderer.TradingHudRenderer;
 import com.euphony.better_client.keymapping.BCKeyMappings;
 import com.euphony.better_client.utils.Utils;
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 public final class BCClientNeoforgeModBus {
     private BCClientNeoforgeModBus() {
@@ -23,8 +24,11 @@ public final class BCClientNeoforgeModBus {
         event.registerAbove(VanillaGuiLayers.HOTBAR, Utils.prefix("potion_bar"), PotionBarRenderer::render);
     }
 
-    public static void onRegisterSelectItemModelProperty(RegisterSelectItemModelPropertyEvent event) {
-        event.register(Utils.prefix("variant"), AxolotlBucketVariant.TYPE);
+    public static void onRegister(RegisterEvent event) {
+        event.register(
+                ClientRegistries.SELECT_ITEM_MODEL_PROPERTY_TYPE,
+                Utils.prefix("variant"),
+                () -> AxolotlBucketVariant.TYPE);
     }
 
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {

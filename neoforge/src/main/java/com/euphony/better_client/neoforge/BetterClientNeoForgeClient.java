@@ -13,7 +13,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public class BetterClientNeoForgeClient {
     public BetterClientNeoForgeClient(IEventBus bus) {
         bus.addListener(BCClientNeoforgeModBus::onRegisterGuiLayers);
-        bus.addListener(BCClientNeoforgeModBus::onRegisterSelectItemModelProperty);
+        bus.addListener(BCClientNeoforgeModBus::onRegister);
         bus.addListener(BCClientNeoforgeModBus::onRegisterKeyMappings);
 
         ModLoadingContext.get()

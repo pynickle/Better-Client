@@ -10,9 +10,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ImageButton;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 import net.minecraft.client.gui.screens.Screen;
@@ -139,15 +141,21 @@ public final class BundlePanelScreen {
     private void updateLayout() {
         session.inputHeld(anyInputHeld());
         shown = session.state();
-        int base = book().updateScreenPosition(screen.width, geometry().better_client$imageWidth());
+        int base = book().isVisible() && !book().isWidthTooNarrow()
+                ? 177 + (screen.width - geometry().better_client$imageWidth() - 200) / 2
+                : (screen.width - geometry().better_client$imageWidth()) / 2;
         int left = session.inventoryLeft(new LayoutInput(screen.width, screen.height, base, geometry().better_client$topPos(),
                 geometry().better_client$imageWidth(), book().isVisible(), effectsWidth(base)), available() && shown.expanded());
         int old = geometry().better_client$leftPos();
         if (old != left) {
             geometry().better_client$leftPos(left);
-            for (var child : screen.children())
-                if (child instanceof ImageButton button && button.getX() == old + 104 && button.getY() == screen.height / 2 - 22)
+            for (var child : screen.children()) {
+                if (child instanceof SlotGroup group) {
+                    group.updateX(left);
+                } else if (child instanceof ImageButton button && button.getX() == old + 104 && button.getY() == screen.height / 2 - 22) {
                     button.setX(left + 104);
+                }
+            }
         }
         layout = session.layout(new LayoutInput(screen.width, screen.height, left, geometry().better_client$topPos(),
                 geometry().better_client$imageWidth(), book().isVisible(), effectsWidth(left)));
@@ -159,8 +167,8 @@ public final class BundlePanelScreen {
         search.setX(searchBox.x() + 3);
         search.setY(searchBox.y() + 2);
         search.setWidth(Math.max(1, searchBox.width() - 6));
-        search.visible = available() && shown.expanded() && (layout.placement() != Placement.SWITCH || replacement);
-        if (!search.visible) { focusSearch(false); draggingScrollbar = false; }
+        search.setVisible(available() && shown.expanded() && (layout.placement() != Placement.SWITCH || replacement));
+        if (!search.isVisible()) { focusSearch(false); draggingScrollbar = false; }
     }
 
     public boolean replacesInventory() {
@@ -168,11 +176,13 @@ public final class BundlePanelScreen {
         return available() && shown.expanded() && replacement;
     }
 
-    public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        render(graphics, mouseX, mouseY, delta, true);
+    public void render(GuiGraphicsExtractor graphics) {
+        render(graphics, true);
     }
 
-    public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, boolean refreshLayout) {
+    public void render(GuiGraphicsExtractor graphics, boolean refreshLayout) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         if (refreshLayout || layout == null) {
             updateLayout();
         }
@@ -190,7 +200,7 @@ public final class BundlePanelScreen {
         Layout close = collapseButton();
         renderCloseButton(graphics, close, close.contains(mouseX, mouseY));
         if (close.contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(text(replacement ? "back" : "collapse_hint"), mouseX, mouseY);
-        renderSearchBox(graphics, searchRect(), mouseX, mouseY, delta);
+        renderSearchBox(graphics, searchRect());
         Layout grid = grid();
         rows = session.cells(columns, shown);
         int visibleRows = visibleRows(grid);
@@ -284,8 +294,16 @@ public final class BundlePanelScreen {
     }
 
     private void itemTooltip(GuiGraphicsExtractor graphics, ItemStack item, int x, int y) {
-        graphics.setTooltipForNextFrame(minecraft.font, Screen.getTooltipFromItem(minecraft, item),
-                item.getTooltipImage(), x, y, item.get(DataComponents.TOOLTIP_STYLE), true);
+        graphics.setTooltipForNextFrame(
+                minecraft.font,
+                Screen.getTooltipFromItem(minecraft, item).stream().map(Component::getVisualOrderText).toList(),
+                item.getTooltipImage(),
+                DefaultTooltipPositioner.INSTANCE,
+                x,
+                y,
+                true,
+                item.get(DataComponents.TOOLTIP_STYLE),
+                1);
     }
 
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
@@ -461,7 +479,7 @@ public final class BundlePanelScreen {
     private Layout collapseButton() { return new Layout(layout.placement(), contentX() + contentWidth() - CLOSE_SIZE, layout.y() + CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE); }
 
     private void button(GuiGraphicsExtractor graphics, Layout rect, int mx, int my) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, rect.contains(mx, my) ? BUTTON_HOVER : BUTTON,
+        graphics.blitSprite(GuiPipeline.TEXTURED, rect.contains(mx, my) ? BUTTON_HOVER : BUTTON,
                 rect.x(), rect.y(), rect.width(), rect.height());
     }
 
@@ -478,9 +496,9 @@ public final class BundlePanelScreen {
         }
     }
 
-    private void renderSearchBox(GuiGraphicsExtractor graphics, Layout rect, int mouseX, int mouseY, float delta) {
+    private void renderSearchBox(GuiGraphicsExtractor graphics, Layout rect) {
         drawSunkenBox(graphics, rect, search.isFocused() ? 0xFF3E3E3E : 0xFF525252);
-        search.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+        search.extractWidgetRenderState(graphics);
     }
 
     private void renderScrollbar(GuiGraphicsExtractor graphics, Layout track, int rowCount, int visibleRows, int mouseX, int mouseY) {
@@ -539,7 +557,7 @@ public final class BundlePanelScreen {
         for (int i = 0; i < lineCount; i++) {
             int y = barY + 2 + i * lineStep;
             if (truncated && i == lineCount - 1) {
-                graphics.text(minecraft.font, clipWithEllipsis(wrapped.get(i).getString().stripTrailing(), maxTextWidth, true),
+                graphics.text(minecraft.font, clipWithEllipsis(wrapped.get(i).getString(Integer.MAX_VALUE).stripTrailing(), maxTextWidth, true),
                         grid.x() + 3, y, fg, true);
             } else {
                 graphics.text(minecraft.font, Language.getInstance().getVisualOrder(wrapped.get(i)), grid.x() + 3, y, fg, true);
@@ -551,19 +569,19 @@ public final class BundlePanelScreen {
         }
     }
     private void slotBackground(GuiGraphicsExtractor graphics, int x, int y) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 7, 83, ROW_HEIGHT, ROW_HEIGHT, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x, y, 7, 83, ROW_HEIGHT, ROW_HEIGHT, 256, 256);
     }
     private void inventoryFrame(GuiGraphicsExtractor graphics) {
         int x = layout.x(), y = layout.y(), w = layout.width(), h = layout.height();
         graphics.fill(x + 4, y + 4, x + w - 4, y + h - 4, 0xFFC6C6C6);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 0, 0, 4, 4, 256, 256);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x + w - 4, y, 172, 0, 4, 4, 256, 256);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y + h - 4, 0, 162, 4, 4, 256, 256);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x + w - 4, y + h - 4, 172, 162, 4, 4, 256, 256);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x + 4, y, 4, 0, w - 8, 4, 1, 4, 256, 256);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x + 4, y + h - 4, 4, 162, w - 8, 4, 1, 4, 256, 256);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y + 4, 0, 4, 4, h - 8, 4, 1, 256, 256);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x + w - 4, y + 4, 172, 4, 4, h - 8, 4, 1, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x, y, 0, 0, 4, 4, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x + w - 4, y, 172, 0, 4, 4, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x, y + h - 4, 0, 162, 4, 4, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x + w - 4, y + h - 4, 172, 162, 4, 4, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x + 4, y, 4, 0, w - 8, 4, 1, 4, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x + 4, y + h - 4, 4, 162, w - 8, 4, 1, 4, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x, y + 4, 0, 4, 4, h - 8, 4, 1, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, INVENTORY, x + w - 4, y + 4, 172, 4, 4, h - 8, 4, 1, 256, 256);
     }
 
     private String clipWithEllipsis(String value, int width, boolean forceEllipsis) {

@@ -2,7 +2,6 @@ package com.euphony.better_client.client.renderer;
 
 import com.euphony.better_client.config.option.TotemBarRenderMode;
 import com.euphony.better_client.utils.Utils;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -20,7 +19,7 @@ public class TotemBarRenderer {
     private static int better_client$lastPlayerId = Integer.MIN_VALUE;
     private static int better_client$lastTick = Integer.MIN_VALUE;
 
-    public static void render(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
+    public static void render(GuiGraphicsExtractor ctx) {
         if (!config.enableTotemBar) return;
 
         Minecraft client = Minecraft.getInstance();
