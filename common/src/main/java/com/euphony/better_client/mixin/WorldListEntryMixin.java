@@ -52,7 +52,7 @@ public class WorldListEntryMixin {
     }
 
     @Redirect(
-            method = "<init>",
+            method = "render",
             at =
             @At(
                     value = "INVOKE",
