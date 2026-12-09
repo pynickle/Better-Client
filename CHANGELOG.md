@@ -1,3 +1,14 @@
+## [1.12.1](https://github.com/pynickle/Better-Client/compare/v1.12.0...v1.12.1) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **client:** defer tutorial skip until game load completes ([f1e6116](https://github.com/pynickle/Better-Client/commit/f1e611690e1e607f484db33e969afa75dd195604)), closes [#20](https://github.com/pynickle/Better-Client/issues/20)
+* **mixin:** redirect LevelSummary.getInfo in WorldListEntry.render on 1.21.1 ([9d319f1](https://github.com/pynickle/Better-Client/commit/9d319f1d5512962f73af58c8e3f6f474109b81a5))
+
+### 🔧 Miscellaneous Changes
+
+* **build:** bump Gradle wrapper to 8.14.8 ([9a0d4f1](https://github.com/pynickle/Better-Client/commit/9a0d4f1dc6ef7d22b98adf9c810894b60ce6b259))
+
 ## [1.12.0](https://github.com/pynickle/Better-Client/compare/v1.11.0...v1.12.0) (2026-12-09)
 
 ### ✨ Features
