@@ -25,7 +25,8 @@ public final class BetterClientFabricBootstrap {
     }
 
     public static void initClient() {
-        ClientLifecycleEvents.onClientStarted(Minecraft.getInstance());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(
+                ClientLifecycleEvents::onClientStarted);
         registerHud();
         registerItemProperties();
         registerKeyMappings();
