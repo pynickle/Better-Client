@@ -76,10 +76,6 @@ public final class NewItemMarker {
         }
     }
 
-    public static void renderSlotMarker(GuiGraphicsExtractor graphics, Slot slot) {
-        renderSlotMarker(graphics, slot, slot.x, slot.y);
-    }
-
     public static void renderSlotMarker(GuiGraphicsExtractor graphics, Slot slot, int x, int y) {
         if (!isMarked(slot.getContainerSlot())) {
             return;

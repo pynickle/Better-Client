@@ -14,7 +14,6 @@ import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -47,14 +46,13 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
     @Unique
     private MerchantOffer better_client$lastCachedOffer;
 
-    @Inject(method = "init", at = @At("TAIL"))
-    private void better_client$addSpeedTradeButton(CallbackInfo ci) {
+    @Override
+    protected void init() {
+        super.init();
         if (!config.enableFastTrading) return;
 
-        int i = (this.width - this.imageWidth) / 2;
-        int j = (this.height - this.imageHeight) / 2;
-
-        this.better_client$fastTradingButton = new FastTradingButton(i + 247, j + 37, 18, 18, (button) -> {
+        this.better_client$fastTradingButton = new FastTradingButton(
+                this.leftPos + 247, this.topPos + 37, 18, 18, (button) -> {
             if (this.minecraft.getConnection() == null) return;
             this.menu.setSelectionHint(this.selectedOfferIndex);
             this.minecraft.getConnection().send(new ServerboundSelectTradePacket(this.selectedOfferIndex));
@@ -63,6 +61,13 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
         this.better_client$lastCachedShopItem = -1;
         this.better_client$lastCachedOffer = null;
         this.addRenderableWidget(better_client$fastTradingButton);
+    }
+
+    @Inject(method = "repositionElements", at = @At("TAIL"))
+    private void better_client$repositionSpeedTradeButton(CallbackInfo ci) {
+        if (this.better_client$fastTradingButton != null) {
+            this.better_client$fastTradingButton.setPosition(this.leftPos + 247, this.topPos + 37);
+        }
     }
 
     @Override
@@ -159,8 +164,7 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
 
     @Unique
     private void better_client$clickSlot(int slotIndex, ContainerInput containerInput) {
-        Slot slot = this.menu.getSlot(slotIndex);
-        slotClicked(ScreenUtils.findSlotWidget(this, slot), slotIndex, 0, containerInput);
+        ScreenUtils.clickSlot(this, slotIndex, 0, containerInput);
     }
 
     @Unique

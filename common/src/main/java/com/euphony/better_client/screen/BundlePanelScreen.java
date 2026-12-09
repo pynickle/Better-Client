@@ -176,10 +176,6 @@ public final class BundlePanelScreen {
         return available() && shown.expanded() && replacement;
     }
 
-    public void render(GuiGraphicsExtractor graphics) {
-        render(graphics, true);
-    }
-
     public void render(GuiGraphicsExtractor graphics, boolean refreshLayout) {
         int mouseX = graphics.mouseX();
         int mouseY = graphics.mouseY();

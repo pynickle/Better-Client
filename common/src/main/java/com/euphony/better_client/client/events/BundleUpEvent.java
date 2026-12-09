@@ -48,7 +48,7 @@ public class BundleUpEvent {
             return;
         }
 
-        SlotWidget hoveredWidget = containerScreen.getHoveredSlot();
+        SlotWidget hoveredWidget = ScreenUtils.getHoveredSlot(containerScreen);
         Slot hoveredSlot = hoveredWidget == null ? null : hoveredWidget.slot();
         if (hoveredSlot == null) {
             return;
@@ -148,10 +148,10 @@ public class BundleUpEvent {
     private static void insertIntoBundle(AbstractContainerScreen<?> screen, Slot bundleSlot, Slot targetSlot) {
         SlotWidget bundleWidget = ScreenUtils.findSlotWidget(screen, bundleSlot);
         SlotWidget targetWidget = ScreenUtils.findSlotWidget(screen, targetSlot);
-        screen.slotClicked(bundleWidget, bundleSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
-        screen.slotClicked(targetWidget, targetSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
+        ScreenUtils.clickSlot(screen, bundleWidget, bundleSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
+        ScreenUtils.clickSlot(screen, targetWidget, targetSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
         if (!screen.getMenu().getCarried().isEmpty()) {
-            screen.slotClicked(bundleWidget, bundleSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
+            ScreenUtils.clickSlot(screen, bundleWidget, bundleSlot.index, PRIMARY_BUTTON, ContainerInput.PICKUP);
         }
     }
 }

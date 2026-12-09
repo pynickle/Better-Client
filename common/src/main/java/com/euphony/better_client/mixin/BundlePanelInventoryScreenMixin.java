@@ -16,12 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class BundlePanelInventoryScreenMixin extends Screen {
     protected BundlePanelInventoryScreenMixin(Component title) { super(title); }
 
-    @Inject(method = "init", at = @At("TAIL"))
-    private void better_client$registerSearch(CallbackInfo ci) {
-        BundlePanelScreen panel = BundlePanelEvent.panel((InventoryScreen) (Object) this);
-        if (panel != null) addWidget(panel.searchField());
-    }
-
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void better_client$renderReplacement(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         InventoryScreen screen = (InventoryScreen) (Object) this;
