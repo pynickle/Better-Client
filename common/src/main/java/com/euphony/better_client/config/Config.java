@@ -336,7 +336,7 @@ public class Config {
     }
 
     public boolean isHideAmbientEffectsEnabled() {
-        return enableHideAmbientEffects.resolve(!LoadedMods.HBHAP_LOADED);
+        return enableHideAmbientEffects.resolve(!LoadedMods.HIDDEN_BEACON_HUD_AND_PARTICLES_LOADED);
     }
 
     public static void save() {
@@ -389,7 +389,7 @@ public class Config {
         private static final boolean BETTER_MOUNT_HUD_LOADED = LOADED_MOD_IDS.contains("bettermounthud");
         private static final boolean LEAVE_MY_BARS_ALONE_LOADED = LOADED_MOD_IDS.contains("leavemybarsalone");
         private static final boolean TRAVELERS_TITLES_LOADED = LOADED_MOD_IDS.contains("travelerstitles");
-        private static final boolean HBHAP_LOADED = LOADED_MOD_IDS.contains("hbhap");
+        private static final boolean HIDDEN_BEACON_HUD_AND_PARTICLES_LOADED = LOADED_MOD_IDS.contains("hbhap");
     }
 
 }

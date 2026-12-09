@@ -13,6 +13,11 @@ class AmbientEffectVisibilityTest {
     private record StubEffect(boolean visible, boolean ambient, String particle) {
     }
 
+    private static List<String> filter(List<String> synced, boolean allSyncedAmbient, List<StubEffect> active) {
+        return AmbientEffectVisibility.filterParticles(
+                synced, allSyncedAmbient, active, StubEffect::visible, StubEffect::ambient, StubEffect::particle);
+    }
+
     @Test
     void hudIconsAreHiddenOnlyForAmbientEffectsWhenFeatureAndHudToggleAreEnabled() {
         assertTrue(AmbientEffectVisibility.shouldHideHudIcon(true, true, true));
@@ -35,10 +40,7 @@ class AmbientEffectVisibilityTest {
                 new StubEffect(true, true, "beacon_haste"),
                 new StubEffect(true, true, "conduit_power"));
 
-        List<String> filtered = AmbientEffectVisibility.filterParticles(
-                synced, true, active, StubEffect::visible, StubEffect::ambient, StubEffect::particle);
-
-        assertEquals(List.of(), filtered);
+        assertEquals(List.of(), filter(synced, true, active));
     }
 
     @Test
@@ -49,10 +51,7 @@ class AmbientEffectVisibilityTest {
                 new StubEffect(true, false, "night_vision"),
                 new StubEffect(false, false, "hidden_speed"));
 
-        List<String> filtered = AmbientEffectVisibility.filterParticles(
-                synced, false, active, StubEffect::visible, StubEffect::ambient, StubEffect::particle);
-
-        assertEquals(List.of("night_vision"), filtered);
+        assertEquals(List.of("night_vision"), filter(synced, false, active));
     }
 
     @Test
@@ -63,34 +62,14 @@ class AmbientEffectVisibilityTest {
                 new StubEffect(true, false, "fire_resistance"),
                 new StubEffect(false, true, "hidden_beacon"));
 
-        List<String> filtered = AmbientEffectVisibility.filterParticles(
-                synced, false, active, StubEffect::visible, StubEffect::ambient, StubEffect::particle);
-
-        assertSame(synced, filtered);
+        assertSame(synced, filter(synced, false, active));
     }
 
     @Test
     void syncedAmbientFallbackHandlesMissingClientActiveEffects() {
         List<String> synced = List.of("server_particle");
 
-        assertEquals(
-                List.of(),
-                AmbientEffectVisibility.filterParticles(
-                        synced,
-                        true,
-                        List.<StubEffect>of(),
-                        StubEffect::visible,
-                        StubEffect::ambient,
-                        StubEffect::particle));
-
-        assertSame(
-                synced,
-                AmbientEffectVisibility.filterParticles(
-                        synced,
-                        false,
-                        List.<StubEffect>of(),
-                        StubEffect::visible,
-                        StubEffect::ambient,
-                        StubEffect::particle));
+        assertEquals(List.of(), filter(synced, true, List.of()));
+        assertSame(synced, filter(synced, false, List.of()));
     }
 }
