@@ -1,3 +1,9 @@
+## [9.6.1](https://github.com/pynickle/Better-Client/compare/v9.6.0...v9.6.1) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **client:** defer tutorial skip until game load completes ([2a86003](https://github.com/pynickle/Better-Client/commit/2a860030c379d1baa0f5b3ae31d4f3d5a891ca38)), closes [#20](https://github.com/pynickle/Better-Client/issues/20)
+
 ## [9.6.0](https://github.com/pynickle/Better-Client/compare/v9.5.0...v9.6.0) (2026-12-09)
 
 ### ✨ Features
