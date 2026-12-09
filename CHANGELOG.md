@@ -1,3 +1,21 @@
+## [9.6.0](https://github.com/pynickle/Better-Client/compare/v9.5.0...v9.6.0) (2026-12-09)
+
+### ✨ Features
+
+* **screen:** hide ambient status effect HUD icons and particles ([55a6261](https://github.com/pynickle/Better-Client/commit/55a6261da08db9b9447af0689edfc188771eca63))
+
+### 📚 Documentation
+
+* add multi-version maintenance guide and update README for 26.1.2 ([97bc3bc](https://github.com/pynickle/Better-Client/commit/97bc3bc6c2d812fca87f995732291b4bf64514b0))
+
+### 📦 Build System
+
+* **gradle:** upgrade Gradle wrapper to 9.9.3 ([326a6ab](https://github.com/pynickle/Better-Client/commit/326a6ab91df60eff7cd29a4605d4dfc2c464d557))
+
+### 👷 CI/CD
+
+* **release:** mark Modrinth releases as client_only ([ffdf76f](https://github.com/pynickle/Better-Client/commit/ffdf76f16fc81d549e43f6cff243b7165f995308))
+
 ## [9.5.0](https://github.com/pynickle/Better-Client/compare/v9.4.1...v9.5.0) (2026-12-06)
 
 ### ✨ Features
