@@ -1,3 +1,17 @@
+## [12.0.0](https://github.com/pynickle/Better-Client/compare/v11.3.0...v12.0.0) (2026-12-09)
+
+### ⚠ BREAKING CHANGES
+
+* port to 26.4
+
+### ✨ Features
+
+* port to 26.4 ([7692f3e](https://github.com/pynickle/Better-Client/commit/7692f3e02132090793d7e0cbd230879517743e39))
+
+### 🐛 Bug Fixes
+
+* **mixin:** fix 26.4 screen init hooks and slot invokers ([85ad75a](https://github.com/pynickle/Better-Client/commit/85ad75af56d09b6790231ffe6eeae8f8d94fd77d))
+
 ## [11.3.0](https://github.com/pynickle/Better-Client/compare/v11.2.2...v11.3.0) (2026-12-09)
 
 ### ✨ Features
