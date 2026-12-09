@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConfigNormalizationTest {
     @Test
@@ -27,7 +28,8 @@ class ConfigNormalizationTest {
                   "enableDurabilityTooltip": false,
                   "enableNoExperimentalWarning": "unknown_mode",
                   "enableFoodBarWhileMounted": "enabled",
-                  "enableExperienceBarWhileMounted": "DISABLED"
+                  "enableExperienceBarWhileMounted": "DISABLED",
+                  "enableHideAmbientEffects": null
                 }
                 """;
 
@@ -38,6 +40,9 @@ class ConfigNormalizationTest {
         assertEquals(AutoAdaptMode.AUTO, parsed.enableNoExperimentalWarning);
         assertEquals(AutoAdaptMode.ENABLED, parsed.enableFoodBarWhileMounted);
         assertEquals(AutoAdaptMode.DISABLED, parsed.enableExperienceBarWhileMounted);
+        assertEquals(AutoAdaptMode.AUTO, parsed.enableHideAmbientEffects);
+        assertTrue(parsed.hideAmbientEffectHud);
+        assertTrue(parsed.hideAmbientEffectParticles);
     }
 
     @Test

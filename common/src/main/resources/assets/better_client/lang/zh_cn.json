@@ -301,6 +301,14 @@
   "yacl3.config.better_client:config.autoAdaptPotionBarYOffset": "自动适配药水条 Y 轴偏移",
   "yacl3.config.better_client:config.autoAdaptPotionBarYOffset.desc": "加载 Jade 时使用 23 的 Y 轴偏移，否则使用配置的偏移量。",
 
+  "yacl3.config.better_client:config.category.client.group.hide_ambient_effects": "隐藏环境效果",
+  "yacl3.config.better_client:config.enableHideAmbientEffects": "隐藏环境效果",
+  "yacl3.config.better_client:config.enableHideAmbientEffects.desc": "隐藏信标、潮涌核心等环境状态效果的 HUD 图标与粒子。自动适配时，若已加载 Hidden Beacon HUD And Particles (hbhap)，则关闭此功能。",
+  "yacl3.config.better_client:config.hideAmbientEffectHud": "隐藏 HUD 图标",
+  "yacl3.config.better_client:config.hideAmbientEffectHud.desc": "在原版 HUD 与药水条中隐藏环境效果图标，同时保留背包界面的效果列表。",
+  "yacl3.config.better_client:config.hideAmbientEffectParticles": "隐藏效果粒子",
+  "yacl3.config.better_client:config.hideAmbientEffectParticles.desc": "隐藏本地玩家周围的环境效果粒子，同时保留普通药水的效果粒子。",
+
   "yacl3.config.better_client:config.category.client.group.mounted_bars": "骑乘状态栏",
   "yacl3.config.better_client:config.enableFoodBarWhileMounted": "骑乘时显示饥饿条",
   "yacl3.config.better_client:config.enableFoodBarWhileMounted.desc": "骑乘会显示血量的坐骑时保留饥饿条。自动适配时，若已加载 Better Mount HUD 或 Leave My Bars Alone，则关闭此功能。",

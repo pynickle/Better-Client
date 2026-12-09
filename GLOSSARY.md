@@ -57,6 +57,12 @@ _Avoid_: Enchantment text, label
 The biomes already entered in one world, so each biome's title is shown only the first time.
 _Avoid_: Visit log, exploration data, biome save
 
+## Ambient effects
+
+**Ambient effect**:
+A status effect flagged as ambient by the game, such as effects granted by a beacon or conduit.
+_Avoid_: Beacon effect, aura effect
+
 ## Auto-adapt
 
 **Auto-adapt**:

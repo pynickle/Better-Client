@@ -5,6 +5,7 @@
   "minVersion": "0.8",
   "client": [
     "AbstractContainerScreenMixin",
+    "AmbientEffectsHudMixin",
     "BookEditScreenMixin",
     "BookViewScreenMixin",
     "ChatComponentMixin",
@@ -24,6 +25,7 @@
     "ItemInHandRendererMixin",
     "AbstractContainerMenuMixin",
     "LevelMixin",
+    "LivingEntityMixin",
     "LocalPlayerMixin",
     "MerchantScreenMixin",
     "MinecraftMixin",

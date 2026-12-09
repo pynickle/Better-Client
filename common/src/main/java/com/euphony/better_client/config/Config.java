@@ -188,6 +188,10 @@ public class Config {
     public AutoAdaptMode enableFoodBarWhileMounted = AutoAdaptMode.AUTO;
     public AutoAdaptMode enableExperienceBarWhileMounted = AutoAdaptMode.AUTO;
 
+    public AutoAdaptMode enableHideAmbientEffects = AutoAdaptMode.AUTO;
+    public boolean hideAmbientEffectHud = true;
+    public boolean hideAmbientEffectParticles = true;
+
     public boolean enableClientWeather = true;
 
     public boolean enableNewItemMarker = false;
@@ -256,6 +260,7 @@ public class Config {
         if (enableNoExperimentalWarning == null) enableNoExperimentalWarning = AutoAdaptMode.AUTO;
         if (enableFoodBarWhileMounted == null) enableFoodBarWhileMounted = AutoAdaptMode.AUTO;
         if (enableExperienceBarWhileMounted == null) enableExperienceBarWhileMounted = AutoAdaptMode.AUTO;
+        if (enableHideAmbientEffects == null) enableHideAmbientEffects = AutoAdaptMode.AUTO;
         if (enableBiomeTitle == null) enableBiomeTitle = AutoAdaptMode.AUTO;
         if (durabilityTooltipStyle == null) durabilityTooltipStyle = DurabilityTooltipStyle.NUMBER;
         if (tradingHudPos == null) tradingHudPos = TradingHudPos.TOP_RIGHT;
@@ -325,6 +330,10 @@ public class Config {
         return enableBiomeTitle.resolve(!LoadedMods.TRAVELERS_TITLES_LOADED);
     }
 
+    public boolean isHideAmbientEffectsEnabled() {
+        return enableHideAmbientEffects.resolve(!LoadedMods.HIDDEN_BEACON_HUD_AND_PARTICLES_LOADED);
+    }
+
     public static void save() {
         try {
             if (Files.notExists(PlatformPaths.BASE_PATH)) {
@@ -375,6 +384,7 @@ public class Config {
         private static final boolean BETTER_MOUNT_HUD_LOADED = LOADED_MOD_IDS.contains("bettermounthud");
         private static final boolean LEAVE_MY_BARS_ALONE_LOADED = LOADED_MOD_IDS.contains("leavemybarsalone");
         private static final boolean TRAVELERS_TITLES_LOADED = LOADED_MOD_IDS.contains("travelerstitles");
+        private static final boolean HIDDEN_BEACON_HUD_AND_PARTICLES_LOADED = LOADED_MOD_IDS.contains("hbhap");
     }
 
 }
