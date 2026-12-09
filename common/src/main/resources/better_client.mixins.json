@@ -5,6 +5,7 @@
   "minVersion": "0.8",
   "client": [
     "AbstractContainerScreenMixin",
+    "AmbientEffectsHudMixin",
     "BundlePanelContainerScreenMixin",
     "BundlePanelInventoryScreenMixin",
     "BundlePanelRecipeBookScreenMixin",
@@ -27,6 +28,7 @@
     "HudMixin",
     "AbstractContainerMenuMixin",
     "LevelMixin",
+    "LivingEntityMixin",
     "LocalPlayerMixin",
     "MerchantScreenMixin",
     "MinecraftMixin",
