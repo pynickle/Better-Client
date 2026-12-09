@@ -2,11 +2,11 @@ package com.euphony.better_client.client.events;
 
 import com.euphony.better_client.service.ChatHistoryManager;
 import com.euphony.better_client.service.ItemFrameVisibilityManager;
+import com.euphony.better_client.service.TutorialSkip;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -18,6 +18,7 @@ import java.util.List;
  * Shared client lifecycle dispatcher called by both Fabric and NeoForge entrypoints.
  */
 public final class ClientLifecycleEvents {
+    private static final TutorialSkip TUTORIAL_SKIP = new TutorialSkip();
     private static ClientLevel knownLevel;
 
     private ClientLifecycleEvents() {
@@ -25,10 +26,11 @@ public final class ClientLifecycleEvents {
 
     public static void onClientStarted(Minecraft minecraft) {
         ItemPropertiesEvent.register();
-        minecraft.execute(() -> minecraft.getTutorial().setStep(TutorialSteps.NONE));
+        TUTORIAL_SKIP.trySkip(minecraft);
     }
 
     public static void onClientTickStart(Minecraft minecraft) {
+        TUTORIAL_SKIP.trySkip(minecraft);
         BiomeTitleEvent.clientPre(minecraft);
 
         LocalPlayer player = minecraft.player;

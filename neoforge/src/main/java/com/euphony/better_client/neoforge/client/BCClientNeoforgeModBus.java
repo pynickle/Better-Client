@@ -1,13 +1,12 @@
 package com.euphony.better_client.neoforge.client;
 
 import com.euphony.better_client.client.events.BiomeTitleEvent;
-import com.euphony.better_client.client.events.ClientLifecycleEvents;
+import com.euphony.better_client.client.events.ItemPropertiesEvent;
 import com.euphony.better_client.client.renderer.PotionBarRenderer;
 import com.euphony.better_client.client.renderer.TotemBarRenderer;
 import com.euphony.better_client.client.renderer.TradingHudRenderer;
 import com.euphony.better_client.keymapping.BCKeyMappings;
 import com.euphony.better_client.utils.Utils;
-import net.minecraft.client.Minecraft;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -18,7 +17,7 @@ public final class BCClientNeoforgeModBus {
     }
 
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ClientLifecycleEvents.onClientStarted(Minecraft.getInstance()));
+        event.enqueueWork(ItemPropertiesEvent::register);
     }
 
     public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
