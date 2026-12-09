@@ -1,6 +1,7 @@
 package com.euphony.better_client.client.renderer;
 
 import com.euphony.better_client.config.option.PotionBarPos;
+import com.euphony.better_client.service.AmbientEffectVisibility;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -113,7 +114,7 @@ public class PotionBarRenderer {
         List<EffectEntry> visibleEffects = new ArrayList<>(activeEffects.size());
         Set<EffectKey> currentKeys = HashSet.newHashSet(activeEffects.size());
         for (MobEffectInstance effect : activeEffects) {
-            if (!effect.showIcon()) continue;
+            if (!effect.showIcon() || AmbientEffectVisibility.shouldHideHudIcon(effect)) continue;
             Identifier id = better_client$getEffectId(effect);
             EffectKey key = new EffectKey(id, effect.getAmplifier());
             currentKeys.add(key);

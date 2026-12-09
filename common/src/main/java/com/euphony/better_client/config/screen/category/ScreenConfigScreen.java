@@ -31,6 +31,7 @@ public class ScreenConfigScreen {
     private static final String LOWER_SHIELD_GROUP = "lower_shield";
     private static final String TOTEM_BAR_GROUP = "totem_bar";
     private static final String POTION_BAR_GROUP = "potion_bar";
+    private static final String HIDE_AMBIENT_EFFECTS_GROUP = "hide_ambient_effects";
     private static final String MOUNTED_BARS_GROUP = "mounted_bars";
 
     public static Screen generateScreen(Screen parent) {
@@ -270,6 +271,27 @@ public class ScreenConfigScreen {
                 () -> config.autoAdaptPotionBarYOffset,
                 newVal -> config.autoAdaptPotionBarYOffset = newVal);
 
+        Option<AutoAdaptMode> enableHideAmbientEffectsOpt = ConfigUtils.<AutoAdaptMode>getGenericOption(
+                        "enableHideAmbientEffects")
+                .binding(
+                        DEFAULTS.enableHideAmbientEffects,
+                        () -> config.enableHideAmbientEffects,
+                        newVal -> config.enableHideAmbientEffects = newVal)
+                .controller(opt -> EnumControllerBuilder.create(opt)
+                        .enumClass(AutoAdaptMode.class)
+                        .formatValue(ConfigUtils.AUTO_ADAPT_MODE_VALUE_FORMATTER))
+                .build();
+        Option<Boolean> hideAmbientEffectHudOpt = ConfigUtils.buildBooleanOption(
+                "hideAmbientEffectHud",
+                DEFAULTS.hideAmbientEffectHud,
+                () -> config.hideAmbientEffectHud,
+                newVal -> config.hideAmbientEffectHud = newVal);
+        Option<Boolean> hideAmbientEffectParticlesOpt = ConfigUtils.buildBooleanOption(
+                "hideAmbientEffectParticles",
+                DEFAULTS.hideAmbientEffectParticles,
+                () -> config.hideAmbientEffectParticles,
+                newVal -> config.hideAmbientEffectParticles = newVal);
+
         Option<AutoAdaptMode> enableFoodBarWhileMountedOpt = ConfigUtils.<AutoAdaptMode>getGenericOption(
                         "enableFoodBarWhileMounted")
                 .binding(
@@ -352,6 +374,13 @@ public class ScreenConfigScreen {
                                         potionBarXOffsetOpt,
                                         autoAdaptPotionBarYOffsetOpt,
                                         potionBarYOffsetOpt))
+                                .build())
+                        .group(OptionGroup.createBuilder()
+                                .name(ConfigUtils.getGroupName(CLIENT_CATEGORY, HIDE_AMBIENT_EFFECTS_GROUP))
+                                .options(List.of(
+                                        enableHideAmbientEffectsOpt,
+                                        hideAmbientEffectHudOpt,
+                                        hideAmbientEffectParticlesOpt))
                                 .build())
                         .group(OptionGroup.createBuilder()
                                 .name(ConfigUtils.getGroupName(CLIENT_CATEGORY, MOUNTED_BARS_GROUP))

@@ -301,6 +301,14 @@
   "yacl3.config.better_client:config.autoAdaptPotionBarYOffset": "Auto-adapt Potion Bar Y Offset",
   "yacl3.config.better_client:config.autoAdaptPotionBarYOffset.desc": "Uses a Y offset of 23 when Jade is loaded; otherwise uses the configured offset.",
 
+  "yacl3.config.better_client:config.category.client.group.hide_ambient_effects": "Hide Ambient Effects",
+  "yacl3.config.better_client:config.enableHideAmbientEffects": "Hide Ambient Effects",
+  "yacl3.config.better_client:config.enableHideAmbientEffects.desc": "Hide HUD icons and particles for ambient status effects such as beacons and conduits. Auto disables this feature when Hidden Beacon HUD And Particles (hbhap) is loaded.",
+  "yacl3.config.better_client:config.hideAmbientEffectHud": "Hide HUD Icons",
+  "yacl3.config.better_client:config.hideAmbientEffectHud.desc": "Hide ambient status effect icons from the vanilla HUD and Potion Bar while keeping them visible in the inventory screen.",
+  "yacl3.config.better_client:config.hideAmbientEffectParticles": "Hide Effect Particles",
+  "yacl3.config.better_client:config.hideAmbientEffectParticles.desc": "Hide ambient status effect particles around the local player while keeping non-ambient potion particles visible.",
+
   "yacl3.config.better_client:config.category.client.group.mounted_bars": "Mounted Bars",
   "yacl3.config.better_client:config.enableFoodBarWhileMounted": "Food Bar While Mounted",
   "yacl3.config.better_client:config.enableFoodBarWhileMounted.desc": "Keep the food bar visible while riding a mount that shows its health. Auto disables this feature when Better Mount HUD or Leave My Bars Alone is loaded.",
