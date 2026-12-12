@@ -1,3 +1,9 @@
+## [12.1.2](https://github.com/pynickle/Better-Client/compare/v12.1.1...v12.1.2) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **chat:** enable mention autocomplete for published LAN hosts ([e224f05](https://github.com/pynickle/Better-Client/commit/e224f0599469e5dac1ba9941c630a2a63ff8fc6f))
+
 ## [12.1.1](https://github.com/pynickle/Better-Client/compare/v12.1.0...v12.1.1) (2026-12-12)
 
 ### 🐛 Bug Fixes
