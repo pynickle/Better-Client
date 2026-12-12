@@ -132,7 +132,7 @@
   "yacl3.config.better_client:config.enableModName": "Enable Mod Name",
   "yacl3.config.better_client:config.enableModName.desc": "Displays the mod name after the biome name.",
   "yacl3.config.better_client:config.enableUndergroundUpdate": "Enable Underground Update",
-  "yacl3.config.better_client:config.enableUndergroundUpdate.desc": "Also displays the title when the player is underground.",
+  "yacl3.config.better_client:config.enableUndergroundUpdate.desc": "Also displays surface biomes while underground. Cave biomes always display.",
   "yacl3.config.better_client:config.enableFirstEntryOnly": "Enable First Entry Only",
   "yacl3.config.better_client:config.enableFirstEntryOnly.desc": "Only display the biome title when entering a biome for the first time.",
 
