@@ -242,10 +242,10 @@ public final class BundlePanelScreen {
             slotBackground(graphics, x, y);
             boolean hovered = containsRect(x, y, ROW_HEIGHT, ROW_HEIGHT, mouseX, mouseY);
             Entry entry = row == null ? null : row.entry();
-            if (entry != null && entry.count() > 0) {
-                renderItem(graphics, entry, x, y, hovered, mouseX, mouseY);
-            } else if (hovered) {
+            ItemStack rendered = entry != null && entry.count() > 0 ? renderItem(graphics, entry, x, y) : null;
+            if (hovered) {
                 graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x80FFFFFF);
+                if (rendered != null) itemTooltip(graphics, rendered, mouseX, mouseY);
             }
         }
         graphics.disableScissor();
@@ -271,15 +271,12 @@ public final class BundlePanelScreen {
         }
     }
 
-    private void renderItem(GuiGraphicsExtractor graphics, Entry entry, int x, int y, boolean hovered, int mx, int my) {
+    private ItemStack renderItem(GuiGraphicsExtractor graphics, Entry entry, int x, int y) {
         ItemStack item = MinecraftBundlePanelMenu.displayStack(entry.item());
         graphics.item(item, x + 1, y + 1);
         graphics.itemDecorations(minecraft.font, item, x + 1, y + 1, "");
         renderCount(graphics, entry.count(), x, y);
-        if (hovered) {
-            graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x80FFFFFF);
-            itemTooltip(graphics, item, mx, my);
-        }
+        return item;
     }
 
     private void renderCount(GuiGraphicsExtractor graphics, int count, int x, int y) {
@@ -519,13 +516,17 @@ public final class BundlePanelScreen {
                 rect.x(), rect.y(), rect.width(), rect.height());
     }
 
-    private void renderViewButton(GuiGraphicsExtractor graphics, Layout rect, View view, boolean hovered) {
-        int x = rect.x(), y = rect.y(), w = rect.width(), h = rect.height();
-        drawBevelBox(graphics, x, y, w, h,
+    private int renderHeaderButtonFrame(GuiGraphicsExtractor graphics, Layout rect, boolean hovered) {
+        drawBevelBox(graphics, rect.x(), rect.y(), rect.width(), rect.height(),
                 hovered ? 0xFFD8D8D8 : 0xFFC6C6C6,
                 hovered ? 0xFFFFFFFF : 0xFFE2E2E2,
                 hovered ? 0xFF555555 : 0xFF8B8B8B);
-        int glyph = hovered ? 0xFF202020 : 0xFF4F4F4F;
+        return hovered ? 0xFF202020 : 0xFF4F4F4F;
+    }
+
+    private void renderViewButton(GuiGraphicsExtractor graphics, Layout rect, View view, boolean hovered) {
+        int x = rect.x(), y = rect.y();
+        int glyph = renderHeaderButtonFrame(graphics, rect, hovered);
         if (view == View.MERGED) {
             graphics.fill(x + 3, y + 3, x + 5, y + 5, glyph);
             graphics.fill(x + 6, y + 3, x + 8, y + 5, glyph);
@@ -541,12 +542,8 @@ public final class BundlePanelScreen {
     }
 
     private void renderCloseButton(GuiGraphicsExtractor graphics, Layout rect, boolean hovered) {
-        int x = rect.x(), y = rect.y(), w = rect.width(), h = rect.height();
-        drawBevelBox(graphics, x, y, w, h,
-                hovered ? 0xFFD8D8D8 : 0xFFC6C6C6,
-                hovered ? 0xFFFFFFFF : 0xFFE2E2E2,
-                hovered ? 0xFF555555 : 0xFF8B8B8B);
-        int cross = hovered ? 0xFF202020 : 0xFF4F4F4F;
+        int x = rect.x(), y = rect.y();
+        int cross = renderHeaderButtonFrame(graphics, rect, hovered);
         for (int i = 0; i < 5; i++) {
             graphics.fill(x + 3 + i, y + 3 + i, x + 4 + i, y + 4 + i, cross);
             graphics.fill(x + 7 - i, y + 3 + i, x + 8 - i, y + 4 + i, cross);

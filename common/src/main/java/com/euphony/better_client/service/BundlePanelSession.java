@@ -59,17 +59,13 @@ public final class BundlePanelSession {
     private boolean expanded;
     private String search = "";
     private boolean inputHeld;
+    private record StateCache(Snapshot snapshot, View view, boolean expanded, boolean held, State state) {}
+    private record CellsCache(int columns, State state, boolean held) {}
     private List<Entry> visible = List.of();
     private List<Cell> visibleCells = List.of();
     private int cellColumns;
-    private Snapshot cachedStateSnapshot;
-    private View cachedStateView;
-    private boolean cachedStateExpanded;
-    private boolean cachedStateHeld;
-    private State cachedState;
-    private State cachedCellsState;
-    private boolean cachedCellsHeld;
-    private boolean cachedCellsValid;
+    private StateCache stateCache;
+    private CellsCache cellsCache;
     private final Deque<Step> steps = new ArrayDeque<>();
     private final Set<Integer> guardedSlots = new LinkedHashSet<>();
     private Snapshot expected;
@@ -100,23 +96,31 @@ public final class BundlePanelSession {
 
     public void view(View value) {
         view = value == null ? View.MERGED : value;
-        visible = List.of();
-        visibleCells = List.of();
-        cachedState = null;
-        cachedCellsValid = false;
+        resetProjection();
     }
     public View toggleView() {
-        cancel();
+        pending.clear();
+        if (active) {
+            recoverTransient();
+            active = false;
+            steps.clear();
+            temporary = -1;
+            secondaryTemporary = -1;
+        }
+        outcome = new Outcome(0, Failure.NONE);
         view(view == View.MERGED ? View.GROUPED : View.MERGED);
         return view;
     }
     public void expanded(boolean value) { expanded = value; }
     public void search(String value) {
         search = value.toLowerCase(Locale.ROOT);
+        resetProjection();
+    }
+    private void resetProjection() {
         visible = List.of();
         visibleCells = List.of();
-        cachedState = null;
-        cachedCellsValid = false;
+        stateCache = null;
+        cellsCache = null;
     }
     public void inputHeld(boolean value) { inputHeld = value; }
     public boolean busy() { return active || !pending.isEmpty(); }
@@ -139,6 +143,10 @@ public final class BundlePanelSession {
     }
 
     public void interact(EntryId entryId, int targetBag, Gesture gesture, boolean control, boolean shift) {
+        if (entryId == null && (shift || control || gesture == Gesture.WHEEL_UP || gesture == Gesture.WHEEL_DOWN)) {
+            if (!busy()) outcome = new Outcome(0, Failure.NONE);
+            return;
+        }
         if (busy()) {
             pending.addLast(new Intent(entryId, targetBag, gesture, control, shift));
             return;
@@ -551,10 +559,10 @@ public final class BundlePanelSession {
 
     private State state(Snapshot snapshot) {
         boolean held = inputHeld || busy();
-        if (cachedState != null && cachedStateSnapshot == snapshot
-                && cachedStateView == view && cachedStateExpanded == expanded
-                && cachedStateHeld == held) {
-            return cachedState;
+        if (stateCache != null && stateCache.snapshot() == snapshot
+                && stateCache.view() == view && stateCache.expanded() == expanded
+                && stateCache.held() == held) {
+            return stateCache.state();
         }
         List<Slot> bags = bags(snapshot);
         Map<EntryId, Entry> entries = new LinkedHashMap<>();
@@ -585,11 +593,7 @@ public final class BundlePanelSession {
             visible = List.copyOf(stable);
         } else visible = List.copyOf(fresh);
         State result = new State(snapshot, bags, visible, view, expanded);
-        cachedStateSnapshot = snapshot;
-        cachedStateView = view;
-        cachedStateExpanded = expanded;
-        cachedStateHeld = held;
-        cachedState = result;
+        stateCache = new StateCache(snapshot, view, expanded, held, result);
         return result;
     }
 
@@ -602,7 +606,7 @@ public final class BundlePanelSession {
     public List<Cell> cells(int columns, State state) {
         if (columns < 1) throw new IllegalArgumentException("columns must be positive");
         boolean held = inputHeld || busy();
-        if (cachedCellsValid && cellColumns == columns && cachedCellsState == state && cachedCellsHeld == held) {
+        if (cellsCache != null && cellsCache.columns() == columns && cellsCache.state() == state && cellsCache.held() == held) {
             return visibleCells;
         }
         if (cellColumns != columns) { visibleCells = List.of(); cellColumns = columns; }
@@ -643,9 +647,7 @@ public final class BundlePanelSession {
             }
         }
         visibleCells = List.copyOf(next);
-        cachedCellsState = state;
-        cachedCellsHeld = held;
-        cachedCellsValid = true;
+        cellsCache = new CellsCache(columns, state, held);
         return visibleCells;
     }
 

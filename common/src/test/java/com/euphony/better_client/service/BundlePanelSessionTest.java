@@ -675,6 +675,7 @@ class BundlePanelSessionTest {
 
         assertEquals(View.GROUPED, session.toggleView());
         assertFalse(session.busy());
+        assertEquals(Failure.NONE, session.outcome().failure());
         assertEquals(View.GROUPED, session.state().view());
         assertTrue(menu.slot(9).stack().empty());
         assertEquals(25, menu.read().cursor().count() + menu.slot(36).contents().stream().mapToInt(Stack::count).sum());
