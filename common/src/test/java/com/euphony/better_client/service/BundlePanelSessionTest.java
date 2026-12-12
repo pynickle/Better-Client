@@ -626,6 +626,92 @@ class BundlePanelSessionTest {
         assertEquals(176, fallback.width());
     }
 
+    @Test
+    void clickingEmptySlotsWithoutDepositingDoesNotReportUnavailable() {
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 10))), empty(9)));
+        BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
+
+        for (Gesture gesture : List.of(Gesture.LEFT, Gesture.RIGHT)) {
+            session.interact(null, -1, gesture, false, false);
+            assertFalse(session.busy());
+            assertEquals(Failure.NONE, session.outcome().failure());
+            assertEquals(0, session.outcome().moved());
+        }
+        session.interact(null, -1, Gesture.LEFT, true, false);
+        assertEquals(Failure.NONE, session.outcome().failure());
+        session.interact(null, -1, Gesture.LEFT, false, true);
+        assertEquals(Failure.NONE, session.outcome().failure());
+
+        session.view(View.GROUPED);
+        for (int target : List.of(36, -1)) {
+            for (Gesture gesture : List.of(Gesture.LEFT, Gesture.RIGHT)) {
+                session.interact(null, target, gesture, false, false);
+                assertFalse(session.busy());
+                assertEquals(Failure.NONE, session.outcome().failure());
+            }
+        }
+
+        menu.cursor(new Stack(STONE, 5));
+        session.interact(null, 36, Gesture.LEFT, false, true);
+        assertFalse(session.busy());
+        assertEquals(Failure.NONE, session.outcome().failure());
+        assertEquals(new Stack(STONE, 5), menu.read().cursor());
+
+        session.interact(null, 36, Gesture.LEFT, false, false);
+        finish(session);
+        assertEquals(Failure.NONE, session.outcome().failure());
+        assertEquals(5, session.outcome().moved());
+        assertTrue(menu.read().cursor().empty());
+    }
+
+    @Test
+    void toggleViewSwitchesBetweenMergedAndGroupedAndCancelsActiveTransfer() {
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of()), empty(9)));
+        menu.cursor(new Stack(STONE, 25));
+        BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
+        session.interact(null, -1, Gesture.RIGHT, false, false);
+        session.tick();
+        assertTrue(session.busy());
+
+        assertEquals(View.GROUPED, session.toggleView());
+        assertFalse(session.busy());
+        assertEquals(View.GROUPED, session.state().view());
+        assertTrue(menu.slot(9).stack().empty());
+        assertEquals(25, menu.read().cursor().count() + menu.slot(36).contents().stream().mapToInt(Stack::count).sum());
+
+        assertEquals(View.MERGED, session.toggleView());
+        assertEquals(View.MERGED, session.state().view());
+    }
+
+    @Test
+    void stateAndCellsReuseCachedProjectionsWhenUnchangedAndInvalidateOnChanges() {
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 10))), empty(9)));
+        BundlePanelSession session = new BundlePanelSession(menu, View.GROUPED, true);
+
+        State first = session.state();
+        assertSame(first, session.state());
+        List<Cell> firstCells = session.cells(2, first);
+        assertSame(firstCells, session.cells(2, first));
+
+        session.inputHeld(true);
+        State held = session.state();
+        assertNotSame(first, held);
+        assertSame(held, session.state());
+
+        menu.replace(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 5))), Stack.EMPTY);
+        State updated = session.state();
+        assertNotSame(held, updated);
+        assertEquals(5, updated.entries().getFirst().count());
+        List<Cell> updatedCells = session.cells(2, updated);
+        assertNotSame(firstCells, updatedCells);
+        assertSame(updatedCells, session.cells(2, updated));
+
+        session.toggleView();
+        State switched = session.state();
+        assertEquals(View.MERGED, switched.view());
+        assertNotSame(updatedCells, session.cells(2, switched));
+    }
+
     private static final class Menu implements MenuAdapter {
         private Snapshot snapshot;
         private int clicks;

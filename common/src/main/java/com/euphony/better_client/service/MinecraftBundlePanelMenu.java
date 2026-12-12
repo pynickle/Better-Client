@@ -21,6 +21,15 @@ import static com.euphony.better_client.service.BundlePanelSession.*;
 public final class MinecraftBundlePanelMenu implements MenuAdapter {
     private final Minecraft minecraft = Minecraft.getInstance();
     private final InventoryScreen screen;
+    private SlotCache[] slotCaches = new SlotCache[0];
+    private ItemStack cachedCursorSample = ItemStack.EMPTY;
+    private int cachedCursorCount;
+    private BundleContents cachedCursorContents;
+    private int cachedCursorSelected = -1;
+    private Stack cachedCursorStack = Stack.EMPTY;
+    private Snapshot cachedSnapshot;
+    private boolean cachedValid;
+    private int cachedContainerId = -1;
 
     public MinecraftBundlePanelMenu(InventoryScreen screen) { this.screen = screen; }
 
@@ -32,23 +41,63 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
     @Override
     public Snapshot read() {
         boolean valid = isValid();
-        List<Slot> slots = new ArrayList<>();
-        for (net.minecraft.world.inventory.Slot slot : screen.getMenu().slots) {
-            int position = slot.getContainerSlot();
+        int containerId = screen.getMenu().containerId;
+        var menuSlots = screen.getMenu().slots;
+        int size = menuSlots.size();
+        boolean changed = cachedSnapshot == null || cachedValid != valid || cachedContainerId != containerId
+                || slotCaches.length != size;
+        if (slotCaches.length != size) {
+            slotCaches = new SlotCache[size];
+            for (int i = 0; i < size; i++) slotCaches[i] = new SlotCache();
+        }
+        var playerInventory = minecraft.player == null ? null : minecraft.player.getInventory();
+        for (int i = 0; i < size; i++) {
+            net.minecraft.world.inventory.Slot menuSlot = menuSlots.get(i);
+            int position = menuSlot.getContainerSlot();
             Region region = Region.OTHER;
-            if (minecraft.player != null && slot.container == minecraft.player.getInventory()) {
+            if (playerInventory != null && menuSlot.container == playerInventory) {
                 if (position >= 9 && position <= 35) region = Region.MAIN;
                 else if (position >= 0 && position <= 8) region = Region.HOTBAR;
                 else if (position == 40) region = Region.OFFHAND;
             }
-            ItemStack item = slot.getItem();
-            BundleContents contents = item.get(DataComponents.BUNDLE_CONTENTS);
-            List<Stack> entries = contents == null ? List.of() : contents.itemCopies().map(MinecraftBundlePanelMenu::describe).toList();
-            slots.add(new Slot(slot.index, region, position, describe(item), entries,
-                    slot.getMaxStackSize(), contents == null ? -1 : contents.getSelectedItemIndex()));
+            ItemStack item = menuSlot.getItem();
+            int limit = menuSlot.getMaxStackSize();
+            BundleContents contents = item.isEmpty() ? null : item.get(DataComponents.BUNDLE_CONTENTS);
+            int selected = contents == null ? -1 : contents.getSelectedItemIndex();
+            SlotCache cache = slotCaches[i];
+            if (!cache.matches(menuSlot.index, region, position, limit, item, contents, selected)) {
+                List<Stack> entries = contents == null ? List.of()
+                        : contents.itemCopies().map(MinecraftBundlePanelMenu::describeOwned).toList();
+                Slot built = new Slot(menuSlot.index, region, position, describe(item), entries, limit, selected);
+                cache.update(menuSlot.index, region, position, limit, item, contents, selected, built);
+                changed = true;
+            }
         }
+        ItemStack carried = screen.getMenu().getCarried();
+        BundleContents cursorContents = carried.isEmpty() ? null : carried.get(DataComponents.BUNDLE_CONTENTS);
+        int cursorSelected = cursorContents == null ? -1 : cursorContents.getSelectedItemIndex();
+        boolean cursorMatches = carried.isEmpty()
+                ? cachedCursorCount == 0
+                : cachedCursorCount == carried.getCount()
+                        && cachedCursorContents == cursorContents
+                        && cachedCursorSelected == cursorSelected
+                        && ItemStack.isSameItemSameComponents(carried, cachedCursorSample);
+        if (!cursorMatches) {
+            cachedCursorStack = describe(carried);
+            cachedCursorSample = carried.isEmpty() ? ItemStack.EMPTY : ((StackKey) cachedCursorStack.item().key()).sample();
+            cachedCursorCount = carried.isEmpty() ? 0 : carried.getCount();
+            cachedCursorContents = cursorContents;
+            cachedCursorSelected = cursorSelected;
+            changed = true;
+        }
+        if (!changed) return cachedSnapshot;
+        List<Slot> slots = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) slots.add(slotCaches[i].slot);
+        cachedValid = valid;
+        cachedContainerId = containerId;
         // State IDs acknowledge predictions, so they must not invalidate an otherwise equal snapshot.
-        return new Snapshot(screen.getMenu().containerId, 0, valid, describe(screen.getMenu().getCarried()), slots);
+        cachedSnapshot = new Snapshot(containerId, 0, valid, cachedCursorStack, slots);
+        return cachedSnapshot;
     }
 
     @Override
@@ -76,26 +125,96 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
     public int capacity(int id, Item item) {
         BundleContents contents = screen.getMenu().getSlot(id).getItem().get(DataComponents.BUNDLE_CONTENTS);
         if (contents == null || contents.weight().isError()) return 0;
-        ItemStack candidate = sample(item).copyWithCount(item.maxStack());
+        ItemStack candidate = displayStack(item).copyWithCount(item.maxStack());
         return contents.asMutable().tryInsert(candidate);
     }
 
-    public static ItemStack sample(Item item) { return ((StackKey) item.key()).sample().copy(); }
+    /** Returns a read-only count-1 sample stack for rendering and tooltips without per-frame copies. */
+    public static ItemStack displayStack(Item item) { return ((StackKey) item.key()).sample(); }
+    public static ItemStack sample(Item item) { return displayStack(item).copy(); }
 
     private static Stack describe(ItemStack item) {
         if (item.isEmpty()) return Stack.EMPTY;
-        boolean bundle = item.is(ItemTags.BUNDLES) && item.has(DataComponents.BUNDLE_CONTENTS);
-        return new Stack(new Item(new StackKey(item.copyWithCount(1)), item.getHoverName().getString(),
-                item.getMaxStackSize(), item.isStackable(), bundle), item.getCount());
+        int count = item.getCount();
+        return describeSingle(item.copyWithCount(1), count);
     }
 
-    private record StackKey(ItemStack sample) {
-        @Override public boolean equals(Object other) {
-            return other instanceof StackKey key && ItemStack.isSameItemSameComponents(sample, key.sample);
+    private static Stack describeOwned(ItemStack copy) {
+        if (copy.isEmpty()) return Stack.EMPTY;
+        int count = copy.getCount();
+        copy.setCount(1);
+        return describeSingle(copy, count);
+    }
+
+    private static Stack describeSingle(ItemStack single, int count) {
+        boolean bundle = single.is(ItemTags.BUNDLES) && single.has(DataComponents.BUNDLE_CONTENTS);
+        return new Stack(new Item(new StackKey(single), single.getHoverName().getString(),
+                single.getMaxStackSize(), single.isStackable(), bundle), count);
+    }
+
+    private static final class SlotCache {
+        int id;
+        Region region;
+        int position;
+        int limit;
+        ItemStack sample = ItemStack.EMPTY;
+        int count;
+        BundleContents contents;
+        int selected = -1;
+        Slot slot;
+
+        boolean matches(int id, Region region, int position, int limit, ItemStack item, BundleContents contents, int selected) {
+            if (slot == null || this.id != id || this.region != region || this.position != position || this.limit != limit) {
+                return false;
+            }
+            if (item.isEmpty()) return count == 0;
+            return count == item.getCount()
+                    && this.contents == contents
+                    && this.selected == selected
+                    && ItemStack.isSameItemSameComponents(item, sample);
         }
-        @Override public int hashCode() { return sample.getItem().hashCode(); }
-        @Override public String toString() {
-            return BuiltInRegistries.ITEM.getKey(sample.getItem()) + ":" + sample.getComponents();
+
+        void update(int id, Region region, int position, int limit, ItemStack item, BundleContents contents, int selected, Slot slot) {
+            this.id = id;
+            this.region = region;
+            this.position = position;
+            this.limit = limit;
+            this.sample = item.isEmpty() ? ItemStack.EMPTY : ((StackKey) slot.stack().item().key()).sample();
+            this.count = item.isEmpty() ? 0 : item.getCount();
+            this.contents = contents;
+            this.selected = selected;
+            this.slot = slot;
+        }
+    }
+
+    private static final class StackKey {
+        private final ItemStack sample;
+        private final int hash;
+        private String sortKey;
+
+        StackKey(ItemStack sample) {
+            this.sample = sample;
+            this.hash = ItemStack.hashItemAndComponents(sample);
+        }
+
+        ItemStack sample() { return sample; }
+
+        @Override
+        public boolean equals(Object other) {
+            return this == other || other instanceof StackKey key
+                    && hash == key.hash
+                    && ItemStack.isSameItemSameComponents(sample, key.sample);
+        }
+
+        @Override
+        public int hashCode() { return hash; }
+
+        @Override
+        public String toString() {
+            if (sortKey == null) {
+                sortKey = BuiltInRegistries.ITEM.getKey(sample.getItem()) + ":" + sample.getComponents();
+            }
+            return sortKey;
         }
     }
 }

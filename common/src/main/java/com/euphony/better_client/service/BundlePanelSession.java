@@ -62,6 +62,14 @@ public final class BundlePanelSession {
     private List<Entry> visible = List.of();
     private List<Cell> visibleCells = List.of();
     private int cellColumns;
+    private Snapshot cachedStateSnapshot;
+    private View cachedStateView;
+    private boolean cachedStateExpanded;
+    private boolean cachedStateHeld;
+    private State cachedState;
+    private State cachedCellsState;
+    private boolean cachedCellsHeld;
+    private boolean cachedCellsValid;
     private final Deque<Step> steps = new ArrayDeque<>();
     private final Set<Integer> guardedSlots = new LinkedHashSet<>();
     private Snapshot expected;
@@ -90,9 +98,26 @@ public final class BundlePanelSession {
         this.expanded = expanded;
     }
 
-    public void view(View value) { view = value; visible = List.of(); visibleCells = List.of(); }
+    public void view(View value) {
+        view = value == null ? View.MERGED : value;
+        visible = List.of();
+        visibleCells = List.of();
+        cachedState = null;
+        cachedCellsValid = false;
+    }
+    public View toggleView() {
+        cancel();
+        view(view == View.MERGED ? View.GROUPED : View.MERGED);
+        return view;
+    }
     public void expanded(boolean value) { expanded = value; }
-    public void search(String value) { search = value.toLowerCase(Locale.ROOT); visible = List.of(); visibleCells = List.of(); }
+    public void search(String value) {
+        search = value.toLowerCase(Locale.ROOT);
+        visible = List.of();
+        visibleCells = List.of();
+        cachedState = null;
+        cachedCellsValid = false;
+    }
     public void inputHeld(boolean value) { inputHeld = value; }
     public boolean busy() { return active || !pending.isEmpty(); }
     public Outcome outcome() { return outcome; }
@@ -127,10 +152,13 @@ public final class BundlePanelSession {
         if (wheel && !shift) return;
         if (gesture == Gesture.RIGHT && (control || shift)) return;
         Snapshot snapshot = menu.read();
-        Entry entry = state().entries().stream().filter(e -> e.id().equals(entryId) && e.count() > 0).findFirst().orElse(null);
+        boolean cursorDeposit = !snapshot.cursor().empty() && !shift && !control && !wheel;
+        if (entryId == null && !cursorDeposit) return;
+        Entry entry = entryId == null ? null : state(snapshot).entries().stream()
+                .filter(e -> e.id().equals(entryId) && e.count() > 0).findFirst().orElse(null);
         target = view == View.GROUPED ? (targetBag >= 0 ? targetBag : entry == null ? -1 : entry.bag()) : -1;
         if (view == View.GROUPED && target < 0) { outcome = new Outcome(0, Failure.UNAVAILABLE); return; }
-        if (!snapshot.cursor().empty() && !shift && !control && !wheel) {
+        if (cursorDeposit) {
             mode = Mode.DEPOSIT_CURSOR;
             transferItem = snapshot.cursor().item();
             if (transferItem.bundle() && target < 0) { outcome = new Outcome(0, Failure.EXPLICIT_TARGET); return; }
@@ -518,14 +546,23 @@ public final class BundlePanelSession {
     }
 
     public State state() {
-        Snapshot snapshot = menu.read();
+        return state(menu.read());
+    }
+
+    private State state(Snapshot snapshot) {
+        boolean held = inputHeld || busy();
+        if (cachedState != null && cachedStateSnapshot == snapshot
+                && cachedStateView == view && cachedStateExpanded == expanded
+                && cachedStateHeld == held) {
+            return cachedState;
+        }
         List<Slot> bags = bags(snapshot);
         Map<EntryId, Entry> entries = new LinkedHashMap<>();
         for (Slot bag : bags) {
             Map<Object, Integer> occurrences = new LinkedHashMap<>();
             for (Stack stack : bag.contents()) {
                 Item item = stack.item();
-                if (!item.name().toLowerCase(Locale.ROOT).contains(search)) continue;
+                if (!search.isEmpty() && !item.name().toLowerCase(Locale.ROOT).contains(search)) continue;
                 int source = view == View.MERGED && item.stackable() ? -1 : bag.id();
                 int occurrence = item.stackable() ? 0 : occurrences.merge(item.key(), 1, Integer::sum);
                 EntryId id = new EntryId(item.key(), source, occurrence);
@@ -542,12 +579,18 @@ public final class BundlePanelSession {
             for (Entry old : visible) {
                 Entry current = entries.remove(old.id());
                 if (current != null) stable.add(current);
-                else if (inputHeld || busy()) stable.add(new Entry(old.id(), old.item(), 0, old.bag()));
+                else if (held) stable.add(new Entry(old.id(), old.item(), 0, old.bag()));
             }
             for (Entry entry : fresh) if (entries.containsKey(entry.id())) stable.add(entry);
             visible = List.copyOf(stable);
         } else visible = List.copyOf(fresh);
-        return new State(snapshot, bags, visible, view, expanded);
+        State result = new State(snapshot, bags, visible, view, expanded);
+        cachedStateSnapshot = snapshot;
+        cachedStateView = view;
+        cachedStateExpanded = expanded;
+        cachedStateHeld = held;
+        cachedState = result;
+        return result;
     }
 
     /** Keep occupied cells in place during input; append discoveries and compact only when idle. */
@@ -558,6 +601,10 @@ public final class BundlePanelSession {
     /** Same as {@link #cells(int)} but reuses an already-computed {@link State} for this frame. */
     public List<Cell> cells(int columns, State state) {
         if (columns < 1) throw new IllegalArgumentException("columns must be positive");
+        boolean held = inputHeld || busy();
+        if (cachedCellsValid && cellColumns == columns && cachedCellsState == state && cachedCellsHeld == held) {
+            return visibleCells;
+        }
         if (cellColumns != columns) { visibleCells = List.of(); cellColumns = columns; }
         List<Cell> next = new ArrayList<>();
         if (view == View.MERGED) {
@@ -571,7 +618,7 @@ public final class BundlePanelSession {
             for (Cell old : visibleCells) if (bags.containsKey(old.owner())) order.add(old.owner());
             order.addAll(bags.keySet());
             Set<Integer> shownBags = new LinkedHashSet<>();
-            if (inputHeld || busy()) {
+            if (held) {
                 for (int index = 0; index < visibleCells.size(); index++) {
                     Cell old = visibleCells.get(index);
                     Slot bag = bags.get(old.owner());
@@ -580,8 +627,12 @@ public final class BundlePanelSession {
                     shownBags.add(old.owner());
                 }
             }
+            Map<Integer, List<Entry>> additionsByBag = new LinkedHashMap<>();
+            for (Entry entry : entries.values()) {
+                if (entry.count() > 0) additionsByBag.computeIfAbsent(entry.bag(), k -> new ArrayList<>()).add(entry);
+            }
             for (int owner : order) {
-                List<Entry> additions = entries.values().stream().filter(e -> e.bag() == owner && e.count() > 0).toList();
+                List<Entry> additions = additionsByBag.getOrDefault(owner, List.of());
                 if (shownBags.contains(owner) && additions.isEmpty()) continue;
                 // A growing group gets an appended continuation while input is held, so later groups stay put.
                 next.add(new Cell(null, bags.get(owner), owner, true));
@@ -592,6 +643,9 @@ public final class BundlePanelSession {
             }
         }
         visibleCells = List.copyOf(next);
+        cachedCellsState = state;
+        cachedCellsHeld = held;
+        cachedCellsValid = true;
         return visibleCells;
     }
 

@@ -50,6 +50,7 @@ public final class BundlePanelScreen {
     private static final int SCROLLBAR_WIDTH = 6;
     private static final int MIN_THUMB_HEIGHT = 18;
     private static final int CLOSE_SIZE = 11;
+    private static final int HEADER_BUTTON_GAP = 2;
     private static final int CLOSE_Y = 5;
     private static final int SEARCH_Y = 18;
     private static final int SEARCH_HEIGHT = 12;
@@ -64,6 +65,15 @@ public final class BundlePanelScreen {
     private static final Identifier BUTTON = Identifier.withDefaultNamespace("widget/button");
     private static final Identifier BUTTON_HOVER = Identifier.withDefaultNamespace("widget/button_highlighted");
     private static final ItemStack BUNDLE_ICON = new ItemStack(Items.BUNDLE);
+    private static final Component TITLE = text("title");
+    private static final Component OPEN_HINT = text("open");
+    private static final Component BACK_HINT = text("back");
+    private static final Component COLLAPSE_HINT = text("collapse_hint");
+    private static final Component SWITCH_TO_GROUPED = text("switch_view", text("view.grouped"));
+    private static final Component SWITCH_TO_MERGED = text("switch_view", text("view.merged"));
+    private static final Component EMPTY_LABEL = text("empty");
+    private static final Component NO_RESULTS_LABEL = text("no_results");
+    private static final Component WORKING_LABEL = text("working");
     private final Minecraft minecraft = Minecraft.getInstance();
     private final InventoryScreen screen;
     private final BundlePanelSession session;
@@ -144,8 +154,9 @@ public final class BundlePanelScreen {
         int base = book().isVisible() && !book().isWidthTooNarrow()
                 ? 177 + (screen.width - geometry().better_client$imageWidth() - 200) / 2
                 : (screen.width - geometry().better_client$imageWidth()) / 2;
+        int baseEffects = effectsWidth(base);
         int left = session.inventoryLeft(new LayoutInput(screen.width, screen.height, base, geometry().better_client$topPos(),
-                geometry().better_client$imageWidth(), book().isVisible(), effectsWidth(base)), available() && shown.expanded());
+                geometry().better_client$imageWidth(), book().isVisible(), baseEffects), available() && shown.expanded());
         int old = geometry().better_client$leftPos();
         if (old != left) {
             geometry().better_client$leftPos(left);
@@ -157,8 +168,9 @@ public final class BundlePanelScreen {
                 }
             }
         }
+        int leftEffects = left == base ? baseEffects : effectsWidth(left);
         layout = session.layout(new LayoutInput(screen.width, screen.height, left, geometry().better_client$topPos(),
-                geometry().better_client$imageWidth(), book().isVisible(), effectsWidth(left)));
+                geometry().better_client$imageWidth(), book().isVisible(), leftEffects));
         if (layout.placement() != Placement.SWITCH || book().isVisible()) replacement = false;
         int availableForGrid = Math.max(ROW_HEIGHT, layout.width() - PADDING * 2 - SCROLLBAR_GAP - SCROLLBAR_WIDTH);
         int nextColumns = Math.max(1, availableForGrid / ROW_HEIGHT);
@@ -188,14 +200,28 @@ public final class BundlePanelScreen {
             Layout toggle = toggleButton();
             button(graphics, toggle, mouseX, mouseY);
             graphics.item(BUNDLE_ICON, toggle.x() + 1, toggle.y() + 1);
-            if (toggle.contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(text("open"), mouseX, mouseY);
+            if (toggle.contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(OPEN_HINT, mouseX, mouseY);
             return;
         }
         inventoryFrame(graphics);
-        graphics.text(minecraft.font, text("title"), contentX(), layout.y() + 6, 0xFF404040, false);
+        Layout viewBtn = viewButton();
+        int titleX = contentX();
+        int maxTitleWidth = Math.max(1, viewBtn.x() - titleX - 3);
+        if (minecraft.font.width(TITLE) <= maxTitleWidth) {
+            graphics.text(minecraft.font, TITLE, titleX, layout.y() + 6, 0xFF404040, false);
+        } else {
+            graphics.text(minecraft.font, Language.getInstance().getVisualOrder(minecraft.font.substrByWidth(TITLE, maxTitleWidth)),
+                    titleX, layout.y() + 6, 0xFF404040, false);
+        }
+        boolean viewHovered = viewBtn.contains(mouseX, mouseY);
+        renderViewButton(graphics, viewBtn, shown.view(), viewHovered);
+        if (viewHovered) {
+            graphics.setTooltipForNextFrame(shown.view() == View.MERGED ? SWITCH_TO_GROUPED : SWITCH_TO_MERGED, mouseX, mouseY);
+        }
         Layout close = collapseButton();
-        renderCloseButton(graphics, close, close.contains(mouseX, mouseY));
-        if (close.contains(mouseX, mouseY)) graphics.setTooltipForNextFrame(text(replacement ? "back" : "collapse_hint"), mouseX, mouseY);
+        boolean closeHovered = close.contains(mouseX, mouseY);
+        renderCloseButton(graphics, close, closeHovered);
+        if (closeHovered) graphics.setTooltipForNextFrame(replacement ? BACK_HINT : COLLAPSE_HINT, mouseX, mouseY);
         renderSearchBox(graphics, searchRect());
         Layout grid = grid();
         rows = session.cells(columns, shown);
@@ -210,16 +236,22 @@ public final class BundlePanelScreen {
             Cell row = index < rows.size() ? rows.get(index) : null;
             int x = grid.x() + c * ROW_HEIGHT, y = grid.y() + r * ROW_HEIGHT;
             if (row != null && row.header()) {
-                if (row.bag() != null) renderBag(graphics, row.bag(), grid.x(), y, mouseX, mouseY);
+                if (row.bag() != null) renderBag(graphics, row.bag(), grid.x(), y, grid.width(), mouseX, mouseY);
                 continue;
             }
             slotBackground(graphics, x, y);
-            if (row != null && row.entry() != null) renderItem(graphics, row.entry(), x, y, mouseX, mouseY);
+            boolean hovered = containsRect(x, y, ROW_HEIGHT, ROW_HEIGHT, mouseX, mouseY);
+            Entry entry = row == null ? null : row.entry();
+            if (entry != null && entry.count() > 0) {
+                renderItem(graphics, entry, x, y, hovered, mouseX, mouseY);
+            } else if (hovered) {
+                graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x80FFFFFF);
+            }
         }
         graphics.disableScissor();
         renderScrollbar(graphics, scrollbarTrack(grid), rowCount, visibleRows, mouseX, mouseY);
         if (shown.entries().isEmpty()) {
-            renderEmptyBadge(graphics, grid, text(search.getValue().isEmpty() ? "empty" : "no_results"));
+            renderEmptyBadge(graphics, grid, search.getValue().isEmpty() ? EMPTY_LABEL : NO_RESULTS_LABEL);
         }
         long now = System.nanoTime();
         if (session.busy()) {
@@ -233,19 +265,18 @@ public final class BundlePanelScreen {
             failureUntil = outcome.failure() == Failure.NONE ? 0 : now + 4_000_000_000L;
         }
         if (busySince != 0 && now - busySince >= BUSY_DISPLAY_DELAY_NS) {
-            renderStatusBar(graphics, grid, text("working"), false, mouseX, mouseY);
+            renderStatusBar(graphics, grid, WORKING_LABEL, false, mouseX, mouseY);
         } else if (now < failureUntil) {
             renderStatusBar(graphics, grid, failure(outcome.failure()), true, mouseX, mouseY);
         }
     }
 
-    private void renderItem(GuiGraphicsExtractor graphics, Entry entry, int x, int y, int mx, int my) {
-        if (entry.count() == 0) return;
-        ItemStack item = MinecraftBundlePanelMenu.sample(entry.item());
+    private void renderItem(GuiGraphicsExtractor graphics, Entry entry, int x, int y, boolean hovered, int mx, int my) {
+        ItemStack item = MinecraftBundlePanelMenu.displayStack(entry.item());
         graphics.item(item, x + 1, y + 1);
         graphics.itemDecorations(minecraft.font, item, x + 1, y + 1, "");
         renderCount(graphics, entry.count(), x, y);
-        if (containsRect(x, y, ROW_HEIGHT, ROW_HEIGHT, mx, my)) {
+        if (hovered) {
             graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x80FFFFFF);
             itemTooltip(graphics, item, mx, my);
         }
@@ -270,18 +301,18 @@ public final class BundlePanelScreen {
         graphics.pose().popMatrix();
     }
 
-    private void renderBag(GuiGraphicsExtractor graphics, Slot bag, int x, int y, int mx, int my) {
-        ItemStack item = MinecraftBundlePanelMenu.sample(bag.stack().item());
+    private void renderBag(GuiGraphicsExtractor graphics, Slot bag, int x, int y, int gridWidth, int mx, int my) {
+        ItemStack item = MinecraftBundlePanelMenu.displayStack(bag.stack().item());
         graphics.item(item, x + 1, y + 1);
         graphics.itemDecorations(minecraft.font, item, x + 1, y + 1);
         float fullness = BundleItem.getFullnessDisplay(item);
         String capacity = Math.round(fullness * 100) + "%";
-        int capacityX = x + grid().width() - minecraft.font.width(capacity) - 2;
+        int capacityX = x + gridWidth - minecraft.font.width(capacity) - 2;
         int capacityColor = fullness >= 1 ? 0xFFAA2020 : fullness >= 0.75f ? 0xFF985000 : 0xFF606060;
         graphics.text(minecraft.font, Language.getInstance().getVisualOrder(minecraft.font.substrByWidth(
                 item.getHoverName(), Math.max(1, capacityX - x - ROW_HEIGHT - 5))), x + ROW_HEIGHT + 2, y + 5, 0xFF303030, false);
         graphics.text(minecraft.font, capacity, capacityX, y + 5, capacityColor, false);
-        if (containsRect(x, y, grid().width(), ROW_HEIGHT, mx, my))
+        if (containsRect(x, y, gridWidth, ROW_HEIGHT, mx, my))
             itemTooltip(graphics, item, mx, my);
     }
 
@@ -329,6 +360,14 @@ public final class BundlePanelScreen {
             replacement = false;
             draggingScrollbar = false;
             session.expanded(false); config.bundlePanelExpanded = false; Config.save();
+            focusSearch(false);
+        } else if (viewButton().contains(event.x(), event.y()) && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            View next = session.toggleView();
+            config.bundlePanelView = next;
+            Config.save();
+            rows = List.of();
+            offset = 0;
+            draggingScrollbar = false;
             focusSearch(false);
         } else if (searchRect().contains(event.x(), event.y())) {
             focusSearch(true);
@@ -473,10 +512,32 @@ public final class BundlePanelScreen {
 
     private Layout toggleButton() { return new Layout(layout.placement(), geometry().better_client$leftPos() + geometry().better_client$imageWidth() - 23, geometry().better_client$topPos() + 5, 18, 18); }
     private Layout collapseButton() { return new Layout(layout.placement(), contentX() + contentWidth() - CLOSE_SIZE, layout.y() + CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE); }
+    private Layout viewButton() { return new Layout(layout.placement(), contentX() + contentWidth() - CLOSE_SIZE * 2 - HEADER_BUTTON_GAP, layout.y() + CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE); }
 
     private void button(GuiGraphicsExtractor graphics, Layout rect, int mx, int my) {
         graphics.blitSprite(GuiPipeline.TEXTURED, rect.contains(mx, my) ? BUTTON_HOVER : BUTTON,
                 rect.x(), rect.y(), rect.width(), rect.height());
+    }
+
+    private void renderViewButton(GuiGraphicsExtractor graphics, Layout rect, View view, boolean hovered) {
+        int x = rect.x(), y = rect.y(), w = rect.width(), h = rect.height();
+        drawBevelBox(graphics, x, y, w, h,
+                hovered ? 0xFFD8D8D8 : 0xFFC6C6C6,
+                hovered ? 0xFFFFFFFF : 0xFFE2E2E2,
+                hovered ? 0xFF555555 : 0xFF8B8B8B);
+        int glyph = hovered ? 0xFF202020 : 0xFF4F4F4F;
+        if (view == View.MERGED) {
+            graphics.fill(x + 3, y + 3, x + 5, y + 5, glyph);
+            graphics.fill(x + 6, y + 3, x + 8, y + 5, glyph);
+            graphics.fill(x + 3, y + 6, x + 5, y + 8, glyph);
+            graphics.fill(x + 6, y + 6, x + 8, y + 8, glyph);
+        } else {
+            for (int row = 0; row < 3; row++) {
+                int ry = y + 3 + row * 2;
+                graphics.fill(x + 3, ry, x + 4, ry + 1, glyph);
+                graphics.fill(x + 5, ry, x + 8, ry + 1, glyph);
+            }
+        }
     }
 
     private void renderCloseButton(GuiGraphicsExtractor graphics, Layout rect, boolean hovered) {
