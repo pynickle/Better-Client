@@ -1,3 +1,9 @@
+## [12.1.3](https://github.com/pynickle/Better-Client/compare/v12.1.2...v12.1.3) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **chat:** prevent mention color from leaking into trailing text ([7f2bd54](https://github.com/pynickle/Better-Client/commit/7f2bd549d1062c96e9319257122928a6a03913b6))
+
 ## [12.1.2](https://github.com/pynickle/Better-Client/compare/v12.1.1...v12.1.2) (2026-12-12)
 
 ### 🐛 Bug Fixes
