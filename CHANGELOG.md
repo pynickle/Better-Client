@@ -1,3 +1,10 @@
+## [12.1.1](https://github.com/pynickle/Better-Client/compare/v12.1.0...v12.1.1) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **biome-title:** follow the world's cave biome tag ([2cc071f](https://github.com/pynickle/Better-Client/commit/2cc071f924f661ae5c41541c545bedd4c46b63e0))
+* **biome-title:** show surface titles while walking ([f5a2af5](https://github.com/pynickle/Better-Client/commit/f5a2af59ab3fac00a8596f9366ac69029b28db3c))
+
 ## [12.1.0](https://github.com/pynickle/Better-Client/compare/v12.0.1...v12.1.0) (2026-12-12)
 
 ### ✨ Features
