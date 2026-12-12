@@ -1,3 +1,9 @@
+## [12.1.0](https://github.com/pynickle/Better-Client/compare/v12.0.1...v12.1.0) (2026-12-12)
+
+### ✨ Features
+
+* **bundle-panel:** add in-panel view toggle, empty slot hover, and snapshot caching ([770e64e](https://github.com/pynickle/Better-Client/commit/770e64e9ada025cf30cfc11cbf25d5e074fff823))
+
 ## [12.0.1](https://github.com/pynickle/Better-Client/compare/v12.0.0...v12.0.1) (2026-12-09)
 
 ### 🐛 Bug Fixes
