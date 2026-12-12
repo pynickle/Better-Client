@@ -2,7 +2,6 @@ package com.euphony.better_client.client.events;
 
 import com.euphony.better_client.service.BiomeTitleGate;
 import com.euphony.better_client.utils.JsonUtils;
-import com.euphony.better_client.utils.Utils;
 import com.euphony.better_client.utils.mc.BiomeUtils;
 import com.euphony.better_client.utils.mc.DataUtils;
 import com.euphony.better_client.utils.mc.LevelUtils;
@@ -23,7 +22,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -58,7 +56,6 @@ public class BiomeTitleEvent {
     private static boolean complete = false;
     private static boolean fadingIn = false;
 
-    private static final TagKey<Biome> UNDERGROUND_BIOMES = TagKey.create(Registries.BIOME, Utils.prefix("is_underground"));
     private static final Set<ResourceKey<Biome>> VISITED_BIOMES = Collections.synchronizedSet(new HashSet<>());
     private static final Object BIOME_VISIT_LOCK = new Object();
 
@@ -297,8 +294,7 @@ public class BiomeTitleEvent {
         if (previousBiome == currentBiome || cooldownTime > 0 || mc.level == null) return false;
 
         boolean covered = isCoveredFromSky(mc.level, pos);
-        // The mod tag is absent from a vanilla dedicated server's registry. is_cave is always synced.
-        boolean caveBiome = biomeHolder.is(BiomeTags.IS_CAVE) || biomeHolder.is(UNDERGROUND_BIOMES);
+        boolean caveBiome = biomeHolder.is(BiomeTags.IS_CAVE);
         if (BiomeTitleGate.blockedByCover(config.enableUndergroundUpdate, covered, caveBiome)) {
             return false;
         }
