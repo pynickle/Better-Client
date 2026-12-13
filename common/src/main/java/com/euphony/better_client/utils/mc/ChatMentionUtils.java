@@ -181,28 +181,19 @@ public final class ChatMentionUtils {
         }
 
         matcher.reset();
-        MutableComponent root = null;
+        MutableComponent root = Component.empty().withStyle(style);
         int lastEnd = 0;
         while (matcher.find()) {
             if (matcher.start() > lastEnd) {
-                root = appendLiteral(root, text.substring(lastEnd, matcher.start()), style);
+                root.append(Component.literal(text.substring(lastEnd, matcher.start())));
             }
-            root = appendLiteral(
-                    root, text.substring(matcher.start(), matcher.end()), style.withColor(mentionColor));
+            root.append(Component.literal(text.substring(matcher.start(), matcher.end()))
+                    .withStyle(Style.EMPTY.withColor(mentionColor)));
             lastEnd = matcher.end();
         }
         if (lastEnd < text.length()) {
-            root = appendLiteral(root, text.substring(lastEnd), style);
+            root.append(Component.literal(text.substring(lastEnd)));
         }
-        return root;
-    }
-
-    private static MutableComponent appendLiteral(MutableComponent root, String text, Style style) {
-        MutableComponent part = Component.literal(text).withStyle(style);
-        if (root == null) {
-            return part;
-        }
-        root.append(part);
         return root;
     }
 }
