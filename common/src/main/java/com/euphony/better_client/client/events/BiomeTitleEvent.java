@@ -1,6 +1,8 @@
 package com.euphony.better_client.client.events;
 
+import com.euphony.better_client.service.BiomeTitleGate;
 import com.euphony.better_client.utils.JsonUtils;
+import com.euphony.better_client.utils.Utils;
 import com.euphony.better_client.utils.mc.BiomeUtils;
 import com.euphony.better_client.utils.mc.DataUtils;
 import com.euphony.better_client.utils.mc.LevelUtils;
@@ -20,9 +22,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix3x2fStack;
 
 import java.io.IOException;
@@ -52,6 +59,7 @@ public class BiomeTitleEvent {
     private static boolean complete = false;
     private static boolean fadingIn = false;
 
+    private static final TagKey<Biome> UNDERGROUND_BIOMES = TagKey.create(Registries.BIOME, Utils.prefix("is_underground"));
     private static final Set<ResourceKey<Biome>> VISITED_BIOMES = Collections.synchronizedSet(new HashSet<>());
     private static final Object BIOME_VISIT_LOCK = new Object();
 
@@ -66,6 +74,8 @@ public class BiomeTitleEvent {
     private static ResourceKey<Biome> cachedBiomeKey;
     private static boolean cachedModNameEnabled;
     private static Component cachedBiomeName;
+    private record SkyCover(Level level, BlockPos pos, long tick, boolean covered) {}
+    private static SkyCover skyCover;
 
     private BiomeTitleEvent() {
     }
@@ -191,7 +201,7 @@ public class BiomeTitleEvent {
         Entity player = mc.getCameraEntity();
         if (player == null) return;
 
-        BlockPos pos = player.getOnPos();
+        BlockPos pos = player.blockPosition();
         if (mc.level == null || !mc.level.isLoaded(pos)) return;
 
         Holder<Biome> biomeHolder = mc.level.getBiome(pos);
@@ -241,6 +251,7 @@ public class BiomeTitleEvent {
         cooldownTime = 0;
         fadeTimer = 0;
         fadingIn = false;
+        skyCover = null;
     }
 
 
@@ -283,8 +294,13 @@ public class BiomeTitleEvent {
     private static boolean shouldUpdateBiome(Holder<Biome> biomeHolder, Biome currentBiome, BlockPos pos, Minecraft mc) {
         if (previousBiome == currentBiome || cooldownTime > 0 || mc.level == null) return false;
 
-        boolean isUnderground = mc.level.dimensionType().hasSkyLight() && !mc.level.canSeeSky(pos);
-        if (!(config.enableUndergroundUpdate || !isUnderground)) return false;
+        boolean covered = isCoveredFromSky(mc.level, pos);
+        // A vanilla dedicated server does not send the mod tag.
+        boolean caveBiome = biomeHolder.is(UNDERGROUND_BIOMES) || biomeHolder.is(Biomes.DRIPSTONE_CAVES)
+                || biomeHolder.is(Biomes.LUSH_CAVES) || biomeHolder.is(Biomes.DEEP_DARK);
+        if (BiomeTitleGate.blockedByCover(config.enableUndergroundUpdate, covered, caveBiome)) {
+            return false;
+        }
 
         if (config.enableFirstEntryOnly) {
             return biomeHolder
@@ -339,6 +355,41 @@ public class BiomeTitleEvent {
         guiGraphics.text(font, biomeName, (-textWidth / 2), y, color, true);
 
         pose.popMatrix();
+    }
+
+    /**
+     * Solid terrain above the player's body blocks a surface title.
+     * The supporting block under the feet is opaque, so its sky light is 0 and cannot be used here.
+     * Leaves and fluids are skipped; one leaf or the water surface is not underground.
+     */
+    private static boolean isCoveredFromSky(Level level, BlockPos origin) {
+        // Recheck each tick in case blocks change above a stationary player.
+        long tick = level.getGameTime();
+        if (skyCover == null || skyCover.level() != level || skyCover.tick() != tick || !skyCover.pos().equals(origin)) {
+            skyCover = new SkyCover(level, origin.immutable(), tick, computeCoveredFromSky(level, origin));
+        }
+        return skyCover.covered();
+    }
+
+    private static boolean computeCoveredFromSky(Level level, BlockPos origin) {
+        if (!level.dimensionType().hasSkyLight() || level.canSeeSky(origin)) {
+            return false;
+        }
+
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(origin.getX(), origin.getY(), origin.getZ());
+        // getMaxY() is the highest legal block Y.
+        int maxY = level.getMaxY();
+        for (int y = origin.getY(); y <= maxY; y++) {
+            cursor.setY(y);
+            BlockState state = level.getBlockState(cursor);
+            if (state.isAir() || !state.getFluidState().isEmpty() || state.is(BlockTags.LEAVES)) {
+                continue;
+            }
+            if (!state.propagatesSkylightDown()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean shouldHideDisplay(Minecraft mc) {
