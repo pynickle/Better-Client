@@ -2,6 +2,7 @@ package com.euphony.better_client.utils.mc;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
@@ -28,7 +29,16 @@ public final class ChatMentionUtils {
 
     public static boolean isAvailableInCurrentSession() {
         Minecraft minecraft = Minecraft.getInstance();
-        return minecraft.getConnection() != null && !minecraft.isLocalServer();
+        ClientPacketListener connection = minecraft.getConnection();
+        boolean connected = connection != null;
+        // Minecraft.isMultiplayerServer() is private on this version.
+        var server = minecraft.getSingleplayerServer();
+        boolean multiplayer = !minecraft.isLocalServer() || (server != null && server.isPublished());
+        return isAvailableInSession(connected, multiplayer, connected ? connection.getOnlinePlayers().size() : 0);
+    }
+
+    static boolean isAvailableInSession(boolean hasConnection, boolean isMultiplayerServer, int onlinePlayerCount) {
+        return hasConnection && (isMultiplayerServer || onlinePlayerCount > 1);
     }
 
     public static FormattedCharSequence formatMentions(String value, int mentionColor) {
