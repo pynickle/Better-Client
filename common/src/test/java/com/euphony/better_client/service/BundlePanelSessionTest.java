@@ -627,6 +627,22 @@ class BundlePanelSessionTest {
     }
 
     @Test
+    void emptyHandedClickOnBlankCellDoesNotQueueADepositDuringExtraction() {
+        Stack stone = new Stack(STONE, 10);
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(stone)), empty(9)));
+        BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
+        session.interact(session.state().entries().getFirst().id(), -1, Gesture.LEFT, false, false);
+        assertTrue(session.busy());
+        assertTrue(menu.read().cursor().empty());
+        session.interact(null, -1, Gesture.LEFT, false, false);
+        finish(session);
+
+        assertEquals(stone, menu.read().cursor());
+        assertTrue(menu.slot(36).contents().isEmpty());
+        assertEquals(Failure.NONE, session.outcome().failure());
+    }
+
+    @Test
     void clickingEmptySlotsWithoutDepositingDoesNotReportUnavailable() {
         Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 10))), empty(9)));
         BundlePanelSession session = new BundlePanelSession(menu, View.MERGED, true);
@@ -675,6 +691,7 @@ class BundlePanelSessionTest {
 
         assertEquals(View.GROUPED, session.toggleView());
         assertFalse(session.busy());
+        assertEquals(Failure.NONE, session.outcome().failure());
         assertEquals(View.GROUPED, session.state().view());
         assertTrue(menu.slot(9).stack().empty());
         assertEquals(25, menu.read().cursor().count() + menu.slot(36).contents().stream().mapToInt(Stack::count).sum());

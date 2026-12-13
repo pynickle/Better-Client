@@ -22,10 +22,7 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
     private final Minecraft minecraft = Minecraft.getInstance();
     private final InventoryScreen screen;
     private SlotCache[] slotCaches = new SlotCache[0];
-    private ItemStack cachedCursorSample = ItemStack.EMPTY;
-    private int cachedCursorCount;
-    private BundleContents cachedCursorContents;
-    private int cachedCursorSelected = -1;
+    private final StackCache cursorCache = new StackCache();
     private Stack cachedCursorStack = Stack.EMPTY;
     private Snapshot cachedSnapshot;
     private boolean cachedValid;
@@ -60,34 +57,14 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
                 else if (position >= 0 && position <= 8) region = Region.HOTBAR;
                 else if (position == 40) region = Region.OFFHAND;
             }
-            ItemStack item = menuSlot.getItem();
-            int limit = menuSlot.getMaxStackSize();
-            BundleContents contents = item.isEmpty() ? null : item.get(DataComponents.BUNDLE_CONTENTS);
-            int selected = contents == null ? -1 : contents.getSelectedItemIndex();
-            SlotCache cache = slotCaches[i];
-            if (!cache.matches(menuSlot.index, region, position, limit, item, contents, selected)) {
-                List<Stack> entries = contents == null ? List.of()
-                        : contents.itemCopyStream().map(MinecraftBundlePanelMenu::describeOwned).toList();
-                Slot built = new Slot(menuSlot.index, region, position, describe(item), entries, limit, selected);
-                cache.update(menuSlot.index, region, position, limit, item, contents, selected, built);
-                changed = true;
-            }
+            if (slotCaches[i].refresh(menuSlot, region, position)) changed = true;
         }
         ItemStack carried = screen.getMenu().getCarried();
         BundleContents cursorContents = carried.isEmpty() ? null : carried.get(DataComponents.BUNDLE_CONTENTS);
         int cursorSelected = cursorContents == null ? -1 : cursorContents.getSelectedItemIndex();
-        boolean cursorMatches = carried.isEmpty()
-                ? cachedCursorCount == 0
-                : cachedCursorCount == carried.getCount()
-                        && cachedCursorContents == cursorContents
-                        && cachedCursorSelected == cursorSelected
-                        && ItemStack.isSameItemSameComponents(carried, cachedCursorSample);
-        if (!cursorMatches) {
+        if (!cursorCache.matches(carried, cursorContents, cursorSelected)) {
             cachedCursorStack = describe(carried);
-            cachedCursorSample = carried.isEmpty() ? ItemStack.EMPTY : ((StackKey) cachedCursorStack.item().key()).sample();
-            cachedCursorCount = carried.isEmpty() ? 0 : carried.getCount();
-            cachedCursorContents = cursorContents;
-            cachedCursorSelected = cursorSelected;
+            cursorCache.update(carried, cursorContents, cursorSelected, cachedCursorStack);
             changed = true;
         }
         if (!changed) return cachedSnapshot;
@@ -132,7 +109,6 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
 
     /** Returns a read-only count-1 sample stack for rendering and tooltips without per-frame copies. */
     public static ItemStack displayStack(Item item) { return ((StackKey) item.key()).sample(); }
-    public static ItemStack sample(Item item) { return displayStack(item).copy(); }
 
     private static Stack describe(ItemStack item) {
         if (item.isEmpty()) return Stack.EMPTY;
@@ -153,21 +129,13 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
                 single.getMaxStackSize(), single.isStackable(), bundle), count);
     }
 
-    private static final class SlotCache {
-        int id;
-        Region region;
-        int position;
-        int limit;
-        ItemStack sample = ItemStack.EMPTY;
-        int count;
-        BundleContents contents;
-        int selected = -1;
-        Slot slot;
+    private static final class StackCache {
+        private ItemStack sample = ItemStack.EMPTY;
+        private int count;
+        private BundleContents contents;
+        private int selected = -1;
 
-        boolean matches(int id, Region region, int position, int limit, ItemStack item, BundleContents contents, int selected) {
-            if (slot == null || this.id != id || this.region != region || this.position != position || this.limit != limit) {
-                return false;
-            }
+        boolean matches(ItemStack item, BundleContents contents, int selected) {
             if (item.isEmpty()) return count == 0;
             return count == item.getCount()
                     && this.contents == contents
@@ -175,16 +143,32 @@ public final class MinecraftBundlePanelMenu implements MenuAdapter {
                     && ItemStack.isSameItemSameComponents(item, sample);
         }
 
-        void update(int id, Region region, int position, int limit, ItemStack item, BundleContents contents, int selected, Slot slot) {
-            this.id = id;
-            this.region = region;
-            this.position = position;
-            this.limit = limit;
-            this.sample = item.isEmpty() ? ItemStack.EMPTY : ((StackKey) slot.stack().item().key()).sample();
+        void update(ItemStack item, BundleContents contents, int selected, Stack described) {
+            this.sample = described.empty() ? ItemStack.EMPTY : displayStack(described.item());
             this.count = item.isEmpty() ? 0 : item.getCount();
             this.contents = contents;
             this.selected = selected;
-            this.slot = slot;
+        }
+    }
+
+    private static final class SlotCache {
+        private final StackCache stack = new StackCache();
+        private Slot slot;
+
+        boolean refresh(net.minecraft.world.inventory.Slot menuSlot, Region region, int position) {
+            ItemStack item = menuSlot.getItem();
+            int limit = menuSlot.getMaxStackSize();
+            BundleContents contents = item.isEmpty() ? null : item.get(DataComponents.BUNDLE_CONTENTS);
+            int selected = contents == null ? -1 : contents.getSelectedItemIndex();
+            if (slot != null && slot.id() == menuSlot.index && slot.region() == region
+                    && slot.position() == position && slot.limit() == limit && stack.matches(item, contents, selected)) {
+                return false;
+            }
+            List<Stack> entries = contents == null ? List.of()
+                    : contents.itemCopyStream().map(MinecraftBundlePanelMenu::describeOwned).toList();
+            slot = new Slot(menuSlot.index, region, position, describe(item), entries, limit, selected);
+            stack.update(item, contents, selected, slot.stack());
+            return true;
         }
     }
 
