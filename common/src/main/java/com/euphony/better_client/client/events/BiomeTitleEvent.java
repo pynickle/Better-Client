@@ -2,7 +2,6 @@ package com.euphony.better_client.client.events;
 
 import com.euphony.better_client.service.BiomeTitleGate;
 import com.euphony.better_client.utils.JsonUtils;
-import com.euphony.better_client.utils.Utils;
 import com.euphony.better_client.utils.mc.BiomeUtils;
 import com.euphony.better_client.utils.mc.DataUtils;
 import com.euphony.better_client.utils.mc.LevelUtils;
@@ -59,7 +58,8 @@ public class BiomeTitleEvent {
     private static boolean complete = false;
     private static boolean fadingIn = false;
 
-    private static final TagKey<Biome> UNDERGROUND_BIOMES = TagKey.create(Registries.BIOME, Utils.prefix("is_underground"));
+    private static final TagKey<Biome> CAVE_BIOMES = TagKey.create(Registries.BIOME, Identifier.withDefaultNamespace("is_cave"));
+    private static final TagKey<Biome> COMMON_CAVE_BIOMES = TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("c", "is_cave"));
     private static final Set<ResourceKey<Biome>> VISITED_BIOMES = Collections.synchronizedSet(new HashSet<>());
     private static final Object BIOME_VISIT_LOCK = new Object();
 
@@ -291,13 +291,19 @@ public class BiomeTitleEvent {
         return complete && config.isBiomeTitleEnabled();
     }
 
+    private static boolean isCaveBiome(Level level, Holder<Biome> biome) {
+        var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        if (biomes.get(CAVE_BIOMES).isPresent()) return biome.is(CAVE_BIOMES);
+        if (biomes.get(COMMON_CAVE_BIOMES).isPresent()) return biome.is(COMMON_CAVE_BIOMES);
+        // Vanilla worlds before 26.4 supply neither tag.
+        return biome.is(Biomes.DRIPSTONE_CAVES) || biome.is(Biomes.LUSH_CAVES) || biome.is(Biomes.DEEP_DARK);
+    }
+
     private static boolean shouldUpdateBiome(Holder<Biome> biomeHolder, Biome currentBiome, BlockPos pos, Minecraft mc) {
         if (previousBiome == currentBiome || cooldownTime > 0 || mc.level == null) return false;
 
         boolean covered = isCoveredFromSky(mc.level, pos);
-        // A vanilla dedicated server does not send the mod tag.
-        boolean caveBiome = biomeHolder.is(UNDERGROUND_BIOMES) || biomeHolder.is(Biomes.DRIPSTONE_CAVES)
-                || biomeHolder.is(Biomes.LUSH_CAVES) || biomeHolder.is(Biomes.DEEP_DARK);
+        boolean caveBiome = isCaveBiome(mc.level, biomeHolder);
         if (BiomeTitleGate.blockedByCover(config.enableUndergroundUpdate, covered, caveBiome)) {
             return false;
         }
