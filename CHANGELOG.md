@@ -1,3 +1,9 @@
+## [12.1.4](https://github.com/pynickle/Better-Client/compare/v12.1.3...v12.1.4) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* **bundle-panel:** hide groups without matching items during search ([3c43170](https://github.com/pynickle/Better-Client/commit/3c431702a5df5ca57423dcd247b83c532f24fdc8))
+
 ## [12.1.3](https://github.com/pynickle/Better-Client/compare/v12.1.2...v12.1.3) (2026-12-12)
 
 ### 🐛 Bug Fixes
