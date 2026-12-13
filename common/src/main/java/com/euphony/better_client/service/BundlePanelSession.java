@@ -637,7 +637,7 @@ public final class BundlePanelSession {
             }
             for (int owner : order) {
                 List<Entry> additions = additionsByBag.getOrDefault(owner, List.of());
-                if (shownBags.contains(owner) && additions.isEmpty()) continue;
+                if (additions.isEmpty() && (!search.isEmpty() || shownBags.contains(owner))) continue;
                 // A growing group gets an appended continuation while input is held, so later groups stay put.
                 next.add(new Cell(null, bags.get(owner), owner, true));
                 while (next.size() % columns != 0) next.add(new Cell(null, null, owner, true));

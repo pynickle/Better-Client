@@ -386,6 +386,86 @@ class BundlePanelSessionTest {
     }
 
     @Test
+    void groupedSearchShowsOnlyMatchingBagsAndRestoresEmptyBagsWhenCleared() {
+        Item apple = new Item("apple", "Apple", 64, true, false);
+        Menu menu = new Menu(List.of(bag(9, Region.MAIN, 9, List.of()),
+                bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 2), new Stack(apple, 1))),
+                bag(37, Region.HOTBAR, 1, List.of(new Stack(apple, 3)))));
+        BundlePanelSession session = new BundlePanelSession(menu, View.GROUPED, true);
+        session.inputHeld(true);
+        session.search("stone");
+        List<Cell> matches = session.cells(2);
+        assertEquals(4, matches.size());
+        assertEquals(36, matches.getFirst().bag().id());
+        assertEquals(STONE, matches.get(2).entry().item());
+        assertNull(matches.get(3).entry());
+
+        session.search("wood");
+        assertTrue(session.cells(2).isEmpty());
+        assertTrue(session.state().entries().isEmpty());
+        assertEquals(3, session.state().bags().size());
+
+        session.search("");
+        List<Cell> restored = session.cells(2);
+        assertEquals(12, restored.size());
+        assertEquals(9, restored.getFirst().bag().id());
+        assertEquals(9, restored.get(2).owner());
+        assertFalse(restored.get(2).header());
+    }
+
+    @Test
+    void groupedSearchKeepsTheNextBagInPlaceUntilReleaseAfterTakingTheLastMatch() {
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 1))),
+                bag(37, Region.HOTBAR, 1, List.of(new Stack(STONE, 2))), empty(9)));
+        BundlePanelSession session = new BundlePanelSession(menu, View.GROUPED, true);
+        session.search("stone");
+        List<Cell> before = session.cells(2);
+        assertEquals(37, before.get(4).bag().id());
+
+        session.inputHeld(true);
+        session.interact(before.get(2).entry().id(), 36, Gesture.LEFT, false, true);
+        finish(session);
+        List<Cell> held = session.cells(2);
+        assertEquals(36, held.getFirst().bag().id());
+        assertEquals(0, held.get(2).entry().count());
+        assertEquals(37, held.get(4).bag().id());
+
+        session.inputHeld(false);
+        List<Cell> released = session.cells(2);
+        assertEquals(4, released.size());
+        assertEquals(37, released.getFirst().bag().id());
+        assertEquals(2, released.get(2).entry().count());
+    }
+
+    @Test
+    void groupedSearchKeepsDepletedGroupsAfterReleaseUntilQueuedTransfersFinish() {
+        Stack apple = new Stack(new Item("apple", "Apple", 64, true, false), 1);
+        Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 1), apple)),
+                bag(37, Region.HOTBAR, 1, List.of(new Stack(STONE, 8))), empty(9)));
+        BundlePanelSession session = new BundlePanelSession(menu, View.GROUPED, true);
+        session.search("stone");
+        List<Cell> before = session.cells(2);
+
+        session.inputHeld(true);
+        session.interact(before.get(2).entry().id(), 36, Gesture.LEFT, false, true);
+        for (int i = 0; i < 8; i++) {
+            session.interact(before.get(6).entry().id(), 37, Gesture.WHEEL_DOWN, false, true);
+        }
+        session.inputHeld(false);
+        session.tick();
+        assertTrue(session.busy());
+        assertEquals(List.of(apple), menu.slot(36).contents());
+        List<Cell> pending = session.cells(2);
+        assertEquals(36, pending.getFirst().bag().id());
+        assertEquals(37, pending.get(4).bag().id());
+
+        finish(session);
+        assertEquals(new Stack(STONE, 9), menu.slot(9).stack());
+        assertTrue(session.cells(2).isEmpty());
+        assertTrue(session.state().entries().isEmpty());
+    }
+
+    @Test
     void groupedCellsRefreshWhileHeldWithoutMovingOtherBagsAndCompactOnRelease() {
         Item apple = new Item("apple", "Apple", 64, true, false);
         Menu menu = new Menu(List.of(bag(36, Region.HOTBAR, 0, List.of(new Stack(STONE, 2))),
