@@ -9,6 +9,12 @@ architectury {
 
 loom {
     accessWidenerPath = project(":common").loom.accessWidenerPath
+    mods {
+        better_client {
+            sourceSet sourceSets.main
+            sourceSet 'main', dependencies.project(path: ':common')
+        }
+    }
 }
 
 sourcesJar {
