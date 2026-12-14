@@ -1,3 +1,13 @@
+## [1.12.2](https://github.com/pynickle/Better-Client/compare/v1.12.1...v1.12.2) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **biome-title:** follow the world's cave biome tag ([2bbff33](https://github.com/pynickle/Better-Client/commit/2bbff3335ee6dbe49890a780db76d027bd1e509e))
+* **biome-title:** show surface titles while walking ([3817454](https://github.com/pynickle/Better-Client/commit/381745479625da66cba798a9af3ddbc7c9926759))
+* **chat:** enable mention autocomplete for published LAN hosts ([d09d19b](https://github.com/pynickle/Better-Client/commit/d09d19b7453f76c7aba0a3f7fbe44339f9b45afd))
+* **chat:** prevent mention color from leaking into trailing text ([1d3d311](https://github.com/pynickle/Better-Client/commit/1d3d31178bcf08fe58eca9d77c444c3967a3df43))
+* **fabric:** include common source set in dev mod ([813a865](https://github.com/pynickle/Better-Client/commit/813a8656aa232cad036162749b5fed9634337384))
+
 ## [1.12.1](https://github.com/pynickle/Better-Client/compare/v1.12.0...v1.12.1) (2026-12-09)
 
 ### 🐛 Bug Fixes
