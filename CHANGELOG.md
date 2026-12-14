@@ -1,3 +1,17 @@
+## [9.7.0](https://github.com/pynickle/Better-Client/compare/v9.6.1...v9.7.0) (2026-12-14)
+
+### ✨ Features
+
+* **bundle-panel:** add in-panel view toggle, empty slot hover, and snapshot caching ([8f6b2ab](https://github.com/pynickle/Better-Client/commit/8f6b2abecc44ce345493a316af7763ad07f3ad5e))
+
+### 🐛 Bug Fixes
+
+* **biome-title:** follow the world's cave biome tag ([24cb8ed](https://github.com/pynickle/Better-Client/commit/24cb8ed94d0ac8535904ed8be9285d3530d95360))
+* **biome-title:** show surface titles while walking ([3ef4244](https://github.com/pynickle/Better-Client/commit/3ef424455c681e75b925a4f6b9f620137f87cb29))
+* **bundle-panel:** hide groups without matching items during search ([ce84f0d](https://github.com/pynickle/Better-Client/commit/ce84f0d6e82820a73adc36f960c35eedb1b3aea5))
+* **chat:** enable mention autocomplete for published LAN hosts ([4a36627](https://github.com/pynickle/Better-Client/commit/4a36627d1dc2976565b552c709e43f237e3bfbc3))
+* **chat:** prevent mention color from leaking into trailing text ([47caf71](https://github.com/pynickle/Better-Client/commit/47caf71a3ac87a735f97256b036e6af78aa72330))
+
 ## [9.6.1](https://github.com/pynickle/Better-Client/compare/v9.6.0...v9.6.1) (2026-12-09)
 
 ### 🐛 Bug Fixes
