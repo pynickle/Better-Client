@@ -19,7 +19,7 @@ file="META-INF/accesstransformer.cfg"
 [[dependencies.better_client]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.4-beta,)"
+versionRange = "[26.4.0.16-beta,)"
 ordering = "NONE"
 side = "BOTH"
 

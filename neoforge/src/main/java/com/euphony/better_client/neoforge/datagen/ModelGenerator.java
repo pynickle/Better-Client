@@ -1,6 +1,5 @@
 package com.euphony.better_client.neoforge.datagen;
 
-import com.euphony.better_client.BetterClient;
 import com.euphony.better_client.client.property.AxolotlBucketVariant;
 import com.euphony.better_client.utils.Utils;
 import net.minecraft.client.data.models.BlockModelGenerators;
@@ -20,7 +19,7 @@ import java.util.List;
 
 public class ModelGenerator extends ModelProvider {
     public ModelGenerator(PackOutput output) {
-        super(output, BetterClient.MOD_ID);
+        super(output);
     }
 
     @Override

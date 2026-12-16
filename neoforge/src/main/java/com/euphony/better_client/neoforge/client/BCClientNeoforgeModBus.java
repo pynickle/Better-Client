@@ -8,20 +8,20 @@ import com.euphony.better_client.client.renderer.TradingHudRenderer;
 import com.euphony.better_client.keymapping.BCKeyMappings;
 import com.euphony.better_client.utils.Utils;
 import net.minecraft.client.core.registries.ClientRegistries;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.gui.VanillaHudLayers;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 public final class BCClientNeoforgeModBus {
     private BCClientNeoforgeModBus() {
     }
 
-    public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
-        event.registerAbove(VanillaGuiLayers.TITLE, Utils.prefix("biome_title"), BiomeTitleEvent::renderBiomeInfo);
-        event.registerAbove(VanillaGuiLayers.HOTBAR, Utils.prefix("trading_hud"), TradingHudRenderer::renderHud);
-        event.registerAbove(VanillaGuiLayers.HOTBAR, Utils.prefix("totem_bar"), TotemBarRenderer::render);
-        event.registerAbove(VanillaGuiLayers.HOTBAR, Utils.prefix("potion_bar"), PotionBarRenderer::render);
+    public static void onRegisterHudLayers(RegisterHudLayersEvent event) {
+        event.registerAbove(VanillaHudLayers.TITLE, Utils.prefix("biome_title"), BiomeTitleEvent::renderBiomeInfo);
+        event.registerAbove(VanillaHudLayers.HOTBAR, Utils.prefix("trading_hud"), TradingHudRenderer::renderHud);
+        event.registerAbove(VanillaHudLayers.HOTBAR, Utils.prefix("totem_bar"), TotemBarRenderer::render);
+        event.registerAbove(VanillaHudLayers.HOTBAR, Utils.prefix("potion_bar"), PotionBarRenderer::render);
     }
 
     public static void onRegister(RegisterEvent event) {
