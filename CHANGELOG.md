@@ -1,3 +1,9 @@
+## [12.1.5](https://github.com/pynickle/Better-Client/compare/v12.1.4...v12.1.5) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **neoforge:** fix 26.4 client startup and world join crashes ([1f5441c](https://github.com/pynickle/Better-Client/commit/1f5441cd1b4b1578b3a33804cc6d3d2c3a0c26cf)), closes [Component#visitUnbounded](https://github.com/pynickle/Component/issues/visitUnbounded) [GatherDataEvent#addProvider](https://github.com/pynickle/GatherDataEvent/issues/addProvider)
+
 ## [12.1.4](https://github.com/pynickle/Better-Client/compare/v12.1.3...v12.1.4) (2026-12-13)
 
 ### 🐛 Bug Fixes
