@@ -1,6 +1,7 @@
 package com.euphony.better_client.neoforge;
 
 import com.euphony.better_client.BetterClient;
+import com.euphony.better_client.config.screen.ConfigScreens;
 import com.euphony.better_client.neoforge.client.BCClientNeoforgeModBus;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -17,6 +18,6 @@ public class BetterClientNeoForgeClient {
 
         ModLoadingContext.get()
                 .registerExtensionPoint(
-                        IConfigScreenFactory.class, () -> (client, screen) -> BetterClient.config.makeScreen(screen));
+                        IConfigScreenFactory.class, () -> (client, screen) -> ConfigScreens.open(screen));
     }
 }

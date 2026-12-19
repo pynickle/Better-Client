@@ -16,7 +16,7 @@ import java.util.List;
 
 import static com.euphony.better_client.BetterClient.config;
 import static com.euphony.better_client.config.Config.DEFAULTS;
-import static com.euphony.better_client.config.YACLConfig.CLIENT_CATEGORY;
+import static com.euphony.better_client.config.screen.YACLConfigScreen.CLIENT_CATEGORY;
 
 public class ChatConfigScreen {
     private static final String BETTER_CHAT_GROUP = "better_chat";
@@ -36,7 +36,8 @@ public class ChatConfigScreen {
                         DEFAULTS.chatMaxMessages,
                         () -> config.chatMaxMessages,
                         newVal -> config.chatMaxMessages = newVal)
-                .controller(opt -> IntegerFieldControllerBuilder.create(opt).range(100, 32768))
+                .controller(opt -> IntegerFieldControllerBuilder.create(opt)
+                        .range(100, Config.MAX_CHAT_MAX_MESSAGES))
                 .build();
 
         Option<Boolean> enableTimeStampOpt = ConfigUtils.buildBooleanOption(
@@ -80,12 +81,6 @@ public class ChatConfigScreen {
                 () -> config.enablePersistentChatStorage,
                 newVal -> config.enablePersistentChatStorage = newVal);
 
-        Option<Boolean> cleanRestoredChatSeparatorsOnSaveOpt = ConfigUtils.buildBooleanOption(
-                "cleanRestoredChatSeparatorsOnSave",
-                DEFAULTS.cleanRestoredChatSeparatorsOnSave,
-                () -> config.cleanRestoredChatSeparatorsOnSave,
-                newVal -> config.cleanRestoredChatSeparatorsOnSave = newVal);
-
         ButtonOption chatHistorySeparatorTemplateOpt = ConfigUtils.getButtonOption("chatHistorySeparatorTemplate")
                 .action((screen, opt) -> Minecraft.getInstance().gui.setScreen(new ChatSeparatorTemplateScreen(screen)))
                 .build();
@@ -111,7 +106,6 @@ public class ChatConfigScreen {
                                 .option(chatMaxMessagesOpt)
                                 .option(enableChatHistoryRetentionOpt)
                                 .option(enablePersistentChatStorageOpt)
-                                .option(cleanRestoredChatSeparatorsOnSaveOpt)
                                 .option(chatHistorySeparatorTemplateOpt)
                                 .build())
                         .group(OptionGroup.createBuilder()

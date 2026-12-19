@@ -1,5 +1,5 @@
 plugins {
-    id "com.gradleup.shadow" version "9.4.0"
+    id "com.gradleup.shadow" version "9.6.1"
 }
 
 def commonAccessWidener = project(':common').file("src/main/resources/${mod_id}.accesswidener")

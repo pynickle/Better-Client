@@ -1,5 +1,5 @@
 plugins {
-    id "com.gradleup.shadow" version "9.4.0"
+    id "com.gradleup.shadow" version "9.6.1"
 }
 
 configurations {
@@ -14,6 +14,9 @@ dependencies {
     implementation "dev.isxander:yet-another-config-lib:${yacl_version}+26.2-fabric"
 
     implementation "com.github.ramixin:mixson-fabric:${mixson_version}"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.14.5"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.14.5"
 }
 
 architectury {
@@ -51,4 +54,8 @@ configurations {
         outgoing.artifacts.clear()
         outgoing.artifact(shadowJar)
     }
+}
+
+test {
+    useJUnitPlatform()
 }

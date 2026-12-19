@@ -13,17 +13,18 @@ public class InvisibleItemFrameEvent {
     private static boolean wasKeyPressed = false;
 
     public static void clientLevelPre(ClientLevel clientLevel) {
+        if (!config.enableInvisibleItemFrame) {
+            wasKeyPressed = false;
+            return;
+        }
+
         boolean isKeyPressed = BCKeyMappings.itemFrameInvisibilityToggle().isDown();
-
-        if (!config.enableInvisibleItemFrame) return;
-
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         if (minecraft.gui.screen() != null
-                || minecraft.player == null
+                || player == null
                 || player.isSpectator()
-                || player.isSpectator()
-                || !player.getItemInHand(minecraft.player.getUsedItemHand()).isEmpty()
+                || !player.getItemInHand(player.getUsedItemHand()).isEmpty()
                 || !(minecraft.crosshairPickEntity instanceof ItemFrame)) {
             wasKeyPressed = isKeyPressed;
             return;
@@ -37,7 +38,8 @@ public class InvisibleItemFrameEvent {
     }
 
     public static void invisibleItemFrameToggle(Minecraft minecraft) {
-        ItemFrame frame = (ItemFrame) minecraft.crosshairPickEntity;
-        ItemFrameVisibilityManager.toggleFrameVisibility(frame.getPos());
+        if (minecraft.crosshairPickEntity instanceof ItemFrame frame) {
+            ItemFrameVisibilityManager.toggleFrameVisibility(frame.getPos());
+        }
     }
 }

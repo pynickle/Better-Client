@@ -36,7 +36,9 @@ public class HudMixin {
         }
 
         int slot = seed - 1;
-        NewItemMarker.clearOnSelect(inventory);
+        if (slot == inventory.getSelectedSlot()) {
+            NewItemMarker.clearOnSelect(inventory);
+        }
         NewItemMarker.renderHotbarMarker(graphics, slot, itemStack, x, y);
     }
 }

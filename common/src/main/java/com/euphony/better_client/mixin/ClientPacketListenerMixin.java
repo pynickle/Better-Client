@@ -50,24 +50,45 @@ public class ClientPacketListenerMixin {
     }
 
     @Inject(at = @At("HEAD"), method = "handleMerchantOffers", cancellable = true)
-    public void onHandleMerchantOffers(ClientboundMerchantOffersPacket packet, CallbackInfo ci) {
-        if (!config.enableTradingHud) return;
+    private void better_client$onHandleMerchantOffers(ClientboundMerchantOffersPacket packet, CallbackInfo ci) {
+        if (better_client$skipTradingPacket()) {
+            return;
+        }
 
         MerchantInfo.getInstance().setOffers(packet.getOffers());
 
-        if (!TradingHudEvent.isWindowOpen()) {
+        if (TradingHudEvent.completeHudOffers(packet.getContainerId())) {
             ci.cancel();
         }
     }
 
     @Inject(at = @At("HEAD"), method = "handleOpenScreen", cancellable = true)
-    public void onHandleOpenScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
-        if (!config.enableTradingHud) return;
+    private void better_client$onHandleOpenScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
+        if (better_client$skipTradingPacket()) {
+            return;
+        }
 
-        if (!TradingHudEvent.isWindowOpen() && packet.getType() == MenuType.MERCHANT) {
+        if (packet.getType() == MenuType.MERCHANT && TradingHudEvent.claimHudScreen(packet.getContainerId())) {
             ci.cancel();
             better_client$closeContainer(packet.getContainerId());
+            return;
         }
+
+        if (packet.getType() != MenuType.MERCHANT) {
+            TradingHudEvent.discardPlayerInteractionForOtherScreen();
+        }
+    }
+
+    @Unique
+    private static boolean better_client$skipTradingPacket() {
+        return !config.enableTradingHud || better_client$onNetworkThread();
+    }
+
+    // Packet handlers run once on the network thread, then again on the main thread after the thread hop.
+    // The trading state is main-thread only, so each packet must be processed exactly once, on the main thread.
+    @Unique
+    private static boolean better_client$onNetworkThread() {
+        return !Minecraft.getInstance().isSameThread();
     }
 
     @Unique
@@ -81,8 +102,8 @@ public class ClientPacketListenerMixin {
     }
 
     @ModifyVariable(method = "sendChat", at = @At("HEAD"), argsOnly = true)
-    public String sendPublicMessage(String content) {
-        if (!config.enableChatFormatter) return content;
+    private String better_client$sendPublicMessage(String content) {
+        if (!config.enableChatFormatter || content == null || !content.contains("{pos}")) return content;
 
         Player player = Minecraft.getInstance().player;
         if (player == null) {

@@ -6,14 +6,14 @@ public class TimeUtils {
     private static final int SECONDS_PER_HOUR = 3600;
 
     public static String formatTicks(long ticks) {
-        long totalSeconds = ticks / TICKS_PER_SECOND;
+        long totalSeconds = Math.max(0L, ticks) / TICKS_PER_SECOND;
         long minutes = totalSeconds / SECONDS_PER_MINUTE;
         long seconds = totalSeconds % SECONDS_PER_MINUTE;
         return formatTwoPartTime(minutes, seconds);
     }
 
     public static String formatTicksLong(long ticks) {
-        long totalSeconds = ticks / TICKS_PER_SECOND;
+        long totalSeconds = Math.max(0L, ticks) / TICKS_PER_SECOND;
         long hours = totalSeconds / SECONDS_PER_HOUR;
         long minutes = (totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE;
         long seconds = totalSeconds % SECONDS_PER_MINUTE;
@@ -32,25 +32,26 @@ public class TimeUtils {
     }
 
     public static String formatTicksCompact(long ticks) {
-        long totalSeconds = ticks / TICKS_PER_SECOND;
+        long safeTicks = Math.max(0L, ticks);
+        long totalSeconds = safeTicks / TICKS_PER_SECOND;
 
         if (totalSeconds >= SECONDS_PER_HOUR) {
-            return formatTicksLong(ticks);
+            return formatTicksLong(safeTicks);
         } else {
-            return formatTicks(ticks);
+            return formatTicks(safeTicks);
         }
     }
 
     public static long ticksToSeconds(long ticks) {
-        return ticks / TICKS_PER_SECOND;
+        return Math.max(0L, ticks) / TICKS_PER_SECOND;
     }
 
     public static long secondsToTicks(long seconds) {
-        return seconds * TICKS_PER_SECOND;
+        return Math.max(0L, seconds) * TICKS_PER_SECOND;
     }
 
     public static long minutesToTicks(long minutes) {
-        return minutes * SECONDS_PER_MINUTE * TICKS_PER_SECOND;
+        return Math.max(0L, minutes) * SECONDS_PER_MINUTE * TICKS_PER_SECOND;
     }
 
     private static String formatTwoPartTime(long first, long second) {

@@ -4,6 +4,7 @@ import com.euphony.better_client.utils.records.Timer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.TrialSpawnerBlock;
 import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -38,6 +39,10 @@ public class TimerHandler {
      */
     public static boolean shouldCreate(TrialSpawnerState state) {
         return state == TrialSpawnerState.COOLDOWN || state == TrialSpawnerState.EJECTING_REWARD;
+    }
+
+    public static boolean hasAnyTimers() {
+        return !timers.isEmpty();
     }
 
     /**
@@ -122,7 +127,7 @@ public class TimerHandler {
         }
 
         if (levelTimers.isEmpty()) {
-            timers.remove(dimension);
+            timers.remove(dimension, levelTimers);
         }
     }
 
@@ -152,7 +157,7 @@ public class TimerHandler {
         });
 
         if (levelTimers.isEmpty()) {
-            timers.remove(level.dimension());
+            timers.remove(level.dimension(), levelTimers);
         }
     }
 
@@ -183,13 +188,12 @@ public class TimerHandler {
      * @param blockState Trial spawner block state
      */
     public static void onSpawnerBlockUpdate(Level level, BlockPos pos, BlockState blockState) {
-        if (!config.enableTrialSpawnerTimer) {
+        if (!config.enableTrialSpawnerTimer || blockState == null || !(blockState.getBlock() instanceof TrialSpawnerBlock)) {
             return;
         }
 
         try {
-            TrialSpawnerState spawnerState =
-                    blockState.getValue(net.minecraft.world.level.block.TrialSpawnerBlock.STATE);
+            TrialSpawnerState spawnerState = blockState.getValue(TrialSpawnerBlock.STATE);
             onSpawnerStateUpdate(level, pos, spawnerState);
         } catch (Exception e) {
             LOGGER.error("Error handling spawner block update at: {}", pos, e);

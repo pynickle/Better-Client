@@ -43,7 +43,7 @@ public final class NeoForgePlatformHelper implements BetterClientPlatform {
     @Override
     public void addRightStatusBarHeight(int height) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.gui != null) {
+        if (minecraft.gui != null && minecraft.gui.hud != null) {
             minecraft.gui.hud.rightHeight += height;
         }
     }

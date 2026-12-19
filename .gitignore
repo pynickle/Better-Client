@@ -131,6 +131,9 @@ node_modules/
 /.agents/
 /.claude/
 /.codex/
+/.grok/
+/.stepcode/
+/.dsh/
 
 skills-lock.json
 
@@ -139,3 +142,4 @@ opencode.jsonc
 
 AGENTS.md
 CLAUDE.md
+AUDIT_*.md

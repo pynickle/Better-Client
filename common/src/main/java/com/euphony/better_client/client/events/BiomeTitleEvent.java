@@ -1,5 +1,6 @@
 package com.euphony.better_client.client.events;
 
+import com.euphony.better_client.service.BiomeTitleGate;
 import com.euphony.better_client.utils.JsonUtils;
 import com.euphony.better_client.utils.mc.BiomeUtils;
 import com.euphony.better_client.utils.mc.DataUtils;
@@ -7,6 +8,7 @@ import com.euphony.better_client.utils.mc.LevelUtils;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -17,19 +19,25 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix3x2fStack;
 
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -50,16 +58,24 @@ public class BiomeTitleEvent {
     private static boolean complete = false;
     private static boolean fadingIn = false;
 
+    private static final TagKey<Biome> CAVE_BIOMES = TagKey.create(Registries.BIOME, Identifier.withDefaultNamespace("is_cave"));
+    private static final TagKey<Biome> COMMON_CAVE_BIOMES = TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("c", "is_cave"));
     private static final Set<ResourceKey<Biome>> VISITED_BIOMES = Collections.synchronizedSet(new HashSet<>());
     private static final Object BIOME_VISIT_LOCK = new Object();
 
     private static final Path BASE_PATH = DataUtils.getDataDir();
     private static final Path BIOME_VISITS_PATH = BASE_PATH.resolve("biome_visits.json");
+    private static final Path BIOME_VISITS_TEMP_PATH = BASE_PATH.resolve("biome_visits.json.tmp");
     private static JsonObject persistedBiomeVisits = new JsonObject();
     private static boolean persistedBiomeVisitsLoaded;
     private static boolean biomeVisitSaveScheduled;
     private static boolean biomeVisitSaveDirty;
     private static String currentWorldId = "";
+    private static ResourceKey<Biome> cachedBiomeKey;
+    private static boolean cachedModNameEnabled;
+    private static Component cachedBiomeName;
+    private record SkyCover(Level level, BlockPos pos, long tick, boolean covered) {}
+    private static SkyCover skyCover;
 
     private BiomeTitleEvent() {
     }
@@ -98,9 +114,26 @@ public class BiomeTitleEvent {
                     if (Files.notExists(BASE_PATH)) {
                         Files.createDirectories(BASE_PATH);
                     }
-                    Files.writeString(BIOME_VISITS_PATH, JsonUtils.GSON.toJson(snapshot), StandardCharsets.UTF_8);
+                    Files.writeString(BIOME_VISITS_TEMP_PATH, JsonUtils.GSON.toJson(snapshot), StandardCharsets.UTF_8);
+                    try {
+                        Files.move(
+                                BIOME_VISITS_TEMP_PATH,
+                                BIOME_VISITS_PATH,
+                                StandardCopyOption.ATOMIC_MOVE,
+                                StandardCopyOption.REPLACE_EXISTING);
+                    } catch (AtomicMoveNotSupportedException e) {
+                        Files.move(BIOME_VISITS_TEMP_PATH, BIOME_VISITS_PATH, StandardCopyOption.REPLACE_EXISTING);
+                    }
                 } catch (IOException e) {
                     LOGGER.error("Couldn't save biome visits: ", e);
+                    synchronized (BIOME_VISIT_LOCK) {
+                        // A visit that arrived during this write still needs the worker.
+                        // Leaving the latch set would skip every later save this session.
+                        if (biomeVisitSaveDirty) {
+                            continue;
+                        }
+                        biomeVisitSaveScheduled = false;
+                    }
                     return;
                 }
             }
@@ -119,16 +152,27 @@ public class BiomeTitleEvent {
         }
 
         String worldId = LevelUtils.getCurrentWorldKey(level);
+        String legacyWorldId = LevelUtils.getCurrentSessionKey(level) + "_minecraft:dimension";
         synchronized (BIOME_VISIT_LOCK) {
             currentWorldId = worldId;
-            if (persistedBiomeVisits.has(worldId)) {
-                JsonArray biomes = persistedBiomeVisits.getAsJsonArray(worldId);
-                for (JsonElement elem : biomes) {
-                    Identifier biomeLoc = Identifier.tryParse(elem.getAsString());
-                    if (biomeLoc != null) {
-                        ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, biomeLoc);
-                        VISITED_BIOMES.add(biomeKey);
-                    }
+            loadVisitedBiomesFromKey(worldId);
+            if (!legacyWorldId.equals(worldId)) {
+                loadVisitedBiomesFromKey(legacyWorldId);
+            }
+        }
+    }
+
+    private static void loadVisitedBiomesFromKey(String key) {
+        if (persistedBiomeVisits.has(key) && persistedBiomeVisits.get(key).isJsonArray()) {
+            JsonArray biomes = persistedBiomeVisits.getAsJsonArray(key);
+            for (JsonElement elem : biomes) {
+                if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isString()) {
+                    continue;
+                }
+                Identifier biomeLoc = Identifier.tryParse(elem.getAsString());
+                if (biomeLoc != null) {
+                    ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, biomeLoc);
+                    VISITED_BIOMES.add(biomeKey);
                 }
             }
         }
@@ -157,7 +201,7 @@ public class BiomeTitleEvent {
         Entity player = mc.getCameraEntity();
         if (player == null) return;
 
-        BlockPos pos = player.getOnPos();
+        BlockPos pos = player.blockPosition();
         if (mc.level == null || !mc.level.isLoaded(pos)) return;
 
         Holder<Biome> biomeHolder = mc.level.getBiome(pos);
@@ -165,11 +209,11 @@ public class BiomeTitleEvent {
 
         Biome currentBiome = biomeHolder.value();
 
-        if (shouldUpdateBiome(currentBiome, pos, mc)) {
+        if (shouldUpdateBiome(biomeHolder, currentBiome, pos, mc)) {
             updateBiomeDisplay(biomeHolder);
         }
 
-        if (alpha > 0) {
+        if (alpha > 0 && displayBiome != null) {
             renderBiomeTitle(guiGraphics, mc);
         }
     }
@@ -178,8 +222,36 @@ public class BiomeTitleEvent {
      * Reset state on level load.
      */
     public static void clientLevelLoad(ClientLevel level) {
+        resetDisplayState();
         complete = true;
         loadBiomeVisits(level);
+    }
+
+    /**
+     * Clears transient display and world references when disconnecting or unloading a level.
+     */
+    public static void reset() {
+        resetDisplayState();
+        complete = false;
+        synchronized (VISITED_BIOMES) {
+            VISITED_BIOMES.clear();
+        }
+        synchronized (BIOME_VISIT_LOCK) {
+            currentWorldId = "";
+        }
+    }
+
+    private static void resetDisplayState() {
+        previousBiome = null;
+        displayBiome = null;
+        cachedBiomeKey = null;
+        cachedBiomeName = null;
+        displayTime = 0;
+        alpha = 0;
+        cooldownTime = 0;
+        fadeTimer = 0;
+        fadingIn = false;
+        skyCover = null;
     }
 
 
@@ -211,22 +283,32 @@ public class BiomeTitleEvent {
     }
 
     private static int calculateAlpha(int timer, int maxTime) {
-        if (maxTime == 0) return MAX_ALPHA;
-        return (int) ((float) MAX_ALPHA / maxTime * timer);
+        if (maxTime <= 0) return MAX_ALPHA;
+        return Math.clamp((int) ((float) MAX_ALPHA / maxTime * timer), 0, MAX_ALPHA);
     }
 
     private static boolean shouldRender() {
         return complete && config.isBiomeTitleEnabled();
     }
 
-    private static boolean shouldUpdateBiome(Biome currentBiome, BlockPos pos, Minecraft mc) {
+    private static boolean isCaveBiome(Level level, Holder<Biome> biome) {
+        var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        if (biomes.get(CAVE_BIOMES).isPresent()) return biome.is(CAVE_BIOMES);
+        if (biomes.get(COMMON_CAVE_BIOMES).isPresent()) return biome.is(COMMON_CAVE_BIOMES);
+        // Vanilla worlds before 26.4 supply neither tag.
+        return biome.is(Biomes.DRIPSTONE_CAVES) || biome.is(Biomes.LUSH_CAVES) || biome.is(Biomes.DEEP_DARK);
+    }
+
+    private static boolean shouldUpdateBiome(Holder<Biome> biomeHolder, Biome currentBiome, BlockPos pos, Minecraft mc) {
         if (previousBiome == currentBiome || cooldownTime > 0 || mc.level == null) return false;
 
-        boolean isUnderground = mc.level.dimensionType().hasSkyLight() && !mc.level.canSeeSky(pos);
-        if (!(config.enableUndergroundUpdate || !isUnderground)) return false;
+        boolean covered = isCoveredFromSky(mc.level, pos);
+        boolean caveBiome = isCaveBiome(mc.level, biomeHolder);
+        if (BiomeTitleGate.blockedByCover(config.enableUndergroundUpdate, covered, caveBiome)) {
+            return false;
+        }
 
         if (config.enableFirstEntryOnly) {
-            Holder<Biome> biomeHolder = mc.level.getBiome(pos);
             return biomeHolder
                     .unwrapKey()
                     .map(key -> {
@@ -273,11 +355,47 @@ public class BiomeTitleEvent {
 
         Component biomeName = getBiomeName(displayBiome);
         int textWidth = font.width(biomeName);
-        int y = -font.wordWrapHeight(FormattedText.of(biomeName.getString()), 999) / 2 + config.biomeTitleYOffset;
+        int y = -font.wordWrapHeight(biomeName, 999) / 2 + config.biomeTitleYOffset;
+        int color = (config.biomeTitleColor & 0x00FFFFFF) | (alpha << 24);
 
-        guiGraphics.text(font, biomeName, (-textWidth / 2), y, config.biomeTitleColor | (alpha << 24), true);
+        guiGraphics.text(font, biomeName, (-textWidth / 2), y, color, true);
 
         pose.popMatrix();
+    }
+
+    /**
+     * Solid terrain above the player's body blocks a surface title.
+     * The supporting block under the feet is opaque, so its sky light is 0 and cannot be used here.
+     * Leaves and fluids are skipped; one leaf or the water surface is not underground.
+     */
+    private static boolean isCoveredFromSky(Level level, BlockPos origin) {
+        // Recheck each tick in case blocks change above a stationary player.
+        long tick = level.getGameTime();
+        if (skyCover == null || skyCover.level() != level || skyCover.tick() != tick || !skyCover.pos().equals(origin)) {
+            skyCover = new SkyCover(level, origin.immutable(), tick, computeCoveredFromSky(level, origin));
+        }
+        return skyCover.covered();
+    }
+
+    private static boolean computeCoveredFromSky(Level level, BlockPos origin) {
+        if (!level.dimensionType().hasSkyLight() || level.canSeeSky(origin)) {
+            return false;
+        }
+
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(origin.getX(), origin.getY(), origin.getZ());
+        // getMaxY() is the highest legal block Y.
+        int maxY = level.getMaxY();
+        for (int y = origin.getY(); y <= maxY; y++) {
+            cursor.setY(y);
+            BlockState state = level.getBlockState(cursor);
+            if (state.isAir() || !state.getFluidState().isEmpty() || state.is(BlockTags.LEAVES)) {
+                continue;
+            }
+            if (!state.propagatesSkylightDown()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean shouldHideDisplay(Minecraft mc) {
@@ -285,7 +403,12 @@ public class BiomeTitleEvent {
     }
 
     private static Component getBiomeName(ResourceKey<Biome> key) {
-        return BiomeUtils.createBiomeDisplayComponent(key, config.enableModName);
+        if (key != cachedBiomeKey || cachedModNameEnabled != config.enableModName || cachedBiomeName == null) {
+            cachedBiomeKey = key;
+            cachedModNameEnabled = config.enableModName;
+            cachedBiomeName = BiomeUtils.createBiomeDisplayComponent(key, config.enableModName);
+        }
+        return cachedBiomeName;
     }
 
     private static void ensureBiomeVisitsLoaded() {
@@ -301,9 +424,11 @@ public class BiomeTitleEvent {
             }
 
             try (Reader reader = Files.newBufferedReader(BIOME_VISITS_PATH, StandardCharsets.UTF_8)) {
-                JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-                persistedBiomeVisits = root == null ? new JsonObject() : root;
-            } catch (IOException e) {
+                JsonElement parsed = JsonParser.parseReader(reader);
+                persistedBiomeVisits = parsed != null && parsed.isJsonObject()
+                        ? parsed.getAsJsonObject()
+                        : new JsonObject();
+            } catch (IOException | JsonParseException | IllegalStateException e) {
                 persistedBiomeVisits = new JsonObject();
                 LOGGER.error("Couldn't load biome visits: ", e);
             }

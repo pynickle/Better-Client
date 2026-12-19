@@ -31,7 +31,7 @@ public abstract class PlayerTabOverlayMixin {
             GuiGraphicsExtractor graphics, int slotWidth, int xo, int yo, PlayerInfo info);
 
     @ModifyConstant(method = "extractRenderState", constant = @Constant(intValue = 13))
-    private int modifySlotWidthConstant(int original) {
+    private int better_client$modifySlotWidthConstant(int original) {
         if (!config.enableBetterPingDisplay) {
             return original;
         }
@@ -46,7 +46,7 @@ public abstract class PlayerTabOverlayMixin {
                     value = "INVOKE",
                     target =
                             "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractPingIcon(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIILnet/minecraft/client/multiplayer/PlayerInfo;)V"))
-    private void redirectRenderPingIcon(
+    private void better_client$redirectRenderPingIcon(
             PlayerTabOverlay overlay, GuiGraphicsExtractor graphics, int slotWidth, int xo, int yo, PlayerInfo info) {
         if (config.enableBetterPingDisplay) {
             better_client$render(minecraft, overlay, graphics, slotWidth, xo, yo, info);
