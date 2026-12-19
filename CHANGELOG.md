@@ -1,3 +1,18 @@
+## [10.7.0](https://github.com/pynickle/Better-Client/compare/v10.6.0...v10.7.0) (2026-12-19)
+
+### ✨ Features
+
+* migrate 26.1.2 codebase and features to Minecraft 26.2 ([53b239f](https://github.com/pynickle/Better-Client/commit/53b239f08538a30fa2edd048af254f89cb53c0cb))
+
+### 🐛 Bug Fixes
+
+* fix neoforge crashes ([6c7e122](https://github.com/pynickle/Better-Client/commit/6c7e122500dc395c5676e6deaca2c125c88ad428))
+
+### 🔧 Miscellaneous Changes
+
+* update deps ([b52911b](https://github.com/pynickle/Better-Client/commit/b52911b00b615bc18bc957a3dfe05d605826f5e1))
+* update package ([b45026b](https://github.com/pynickle/Better-Client/commit/b45026ba690983701e25962a6e2aa125dd9d64a6))
+
 ## [10.6.0](https://github.com/pynickle/Better-Client/compare/v10.5.0...v10.6.0) (2026-08-01)
 
 ## [10.5.0](https://github.com/pynickle/Better-Client/compare/v10.4.0...v10.5.0) (2026-07-29)
