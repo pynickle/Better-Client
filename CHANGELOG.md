@@ -1,3 +1,22 @@
+## [12.2.0](https://github.com/pynickle/Better-Client/compare/v12.1.5...v12.2.0) (2026-12-23)
+
+### ✨ Features
+
+* **chat:** add non-destructive message stacking ([e40330d](https://github.com/pynickle/Better-Client/commit/e40330d12da11f4746a1f6b7e33cac141d26f06b))
+
+### 🐛 Bug Fixes
+
+* **chat:** address code review findings on message stacking ([71ab6c5](https://github.com/pynickle/Better-Client/commit/71ab6c5c0e6ceebd3b13dbe8b86d5d9899ccf3a3))
+
+### 👷 CI/CD
+
+* harden release plugin order, gradle build, concurrency, and permissions ([27bd751](https://github.com/pynickle/Better-Client/commit/27bd7511e39d402562a17006b6e259303e397b17))
+
+### 🔧 Miscellaneous Changes
+
+* clean up unused entries in .gitignore ([3c02832](https://github.com/pynickle/Better-Client/commit/3c02832da2f1a51e4aa784071bbb1d233842976d))
+* **deps:** bump semantic-release plugins and tooling ([04a91cb](https://github.com/pynickle/Better-Client/commit/04a91cb8d86475ac9499649536af750e52bca76f))
+
 ## [12.1.5](https://github.com/pynickle/Better-Client/compare/v12.1.4...v12.1.5) (2026-12-16)
 
 ### 🐛 Bug Fixes
