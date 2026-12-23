@@ -66,6 +66,10 @@ public final class ChatHistoryManager {
         return !historyBoundary.isEmpty();
     }
 
+    public static boolean isInRestoredSpan(GuiMessage message) {
+        return historyBoundary.contains(message);
+    }
+
     public static HistoryBoundary<GuiMessage> syncHistoryBoundary(List<GuiMessage> presentMessages) {
         historyBoundary = historyBoundary.retainPresent(presentMessages);
         return historyBoundary;
@@ -153,8 +157,10 @@ public final class ChatHistoryManager {
         ChatComponent chat = Minecraft.getInstance().gui.getChat();
         ChatComponent.State state = sanitizeState(chat.storeState());
         Instant disconnectTime = Instant.now();
+        Map<GuiMessage, ChatMessageStackManager.StackSnapshot> stackSnapshots =
+                ChatMessageStackManager.captureSnapshots(((ChatComponentStateAccessor) state).better_client$getMessages());
 
-        RUNTIME_STATES.put(sessionKey, new RuntimeChatState(state, sessionName, disconnectTime));
+        RUNTIME_STATES.put(sessionKey, new RuntimeChatState(state, sessionName, disconnectTime, stackSnapshots));
 
         if (!config.enablePersistentChatStorage) {
             return;
@@ -174,15 +180,31 @@ public final class ChatHistoryManager {
             return;
         }
 
+        ChatMessageStackManager.restoreSnapshots(runtimeState.stackSnapshots());
         chat.restoreState(state);
         captureBoundary(
                 ((ChatComponentStateAccessor) state).better_client$getMessages(), runtimeState.disconnectTime());
     }
 
     private static void restorePersistentState(ChatComponent chat, PersistentChatState persistentState) {
-        List<GuiMessage> deserializedMessages = deserializeMessages(persistentState.messages);
-        int tickOffset = persistedMessageTickOffset(deserializedMessages);
-        List<GuiMessage> restoredMessages = rebasePersistedMessageTimes(deserializedMessages, tickOffset);
+        List<DeserializedChatMessage> deserializedMessages = deserializeMessagesWithStack(persistentState.messages);
+        List<GuiMessage> rawMessages = deserializedMessages.stream().map(DeserializedChatMessage::message).toList();
+        int tickOffset = persistedMessageTickOffset(rawMessages);
+        List<GuiMessage> restoredMessages = new ArrayList<>(deserializedMessages.size());
+        for (DeserializedChatMessage entry : deserializedMessages) {
+            GuiMessage original = entry.message();
+            int rebasedAddedTime = Math.max(0, original.addedTime() + tickOffset);
+            GuiMessage rebased = new GuiMessage(
+                    rebasedAddedTime,
+                    original.content(),
+                    original.signature(),
+                    original.tag());
+            restoredMessages.add(rebased);
+            if (entry.stackCount() > 1) {
+                ChatMessageStackManager.restorePersisted(
+                        rebased, entry.stackCount(), entry.firstSeenEpochMillis(), entry.lastSeenEpochMillis());
+            }
+        }
         boolean noHistory = persistentState.recentChat == null || persistentState.recentChat.isEmpty();
         boolean noDeletions =
                 persistentState.delayedMessageDeletions == null || persistentState.delayedMessageDeletions.isEmpty();
@@ -243,24 +265,6 @@ public final class ChatHistoryManager {
 
         int newestAddedTime = messages.stream().mapToInt(GuiMessage::addedTime).max().orElse(currentGuiTicks);
         return currentGuiTicks - newestAddedTime;
-    }
-
-    private static List<GuiMessage> rebasePersistedMessageTimes(List<GuiMessage> messages, int tickOffset) {
-        if (messages.isEmpty()) {
-            return List.of();
-        }
-
-        List<GuiMessage> rebasedMessages = new ArrayList<>(messages.size());
-        for (GuiMessage message : messages) {
-            int rebasedAddedTime = Math.max(0, message.addedTime() + tickOffset);
-            rebasedMessages.add(new GuiMessage(
-                    rebasedAddedTime,
-                    message.content(),
-                    message.signature(),
-                    message.tag()));
-        }
-
-        return rebasedMessages;
     }
 
     private static List<ChatComponent.DelayedMessageDeletion> rebaseDelayedDeletions(
@@ -540,6 +544,9 @@ public final class ChatHistoryManager {
             copiedMessage.signature = message.signature == null ? null : message.signature.deepCopy();
             copiedMessage.source = message.source;
             copiedMessage.tag = copyTag(message.tag);
+            copiedMessage.stackCount = message.stackCount;
+            copiedMessage.firstSeenEpochMillis = message.firstSeenEpochMillis;
+            copiedMessage.lastSeenEpochMillis = message.lastSeenEpochMillis;
             copy.add(copiedMessage);
         }
         return copy;
@@ -558,7 +565,15 @@ public final class ChatHistoryManager {
         return copy;
     }
 
-    private record RuntimeChatState(ChatComponent.State state, String sessionName, Instant disconnectTime) {
+    private record RuntimeChatState(
+            ChatComponent.State state,
+            String sessionName,
+            Instant disconnectTime,
+            Map<GuiMessage, ChatMessageStackManager.StackSnapshot> stackSnapshots) {
+    }
+
+    private record DeserializedChatMessage(
+            GuiMessage message, int stackCount, long firstSeenEpochMillis, long lastSeenEpochMillis) {
     }
 
     private static final class PersistentChatStore {
@@ -616,6 +631,9 @@ public final class ChatHistoryManager {
         private JsonElement signature;
         private String source;
         private PersistentGuiMessageTag tag;
+        private int stackCount = 1;
+        private long firstSeenEpochMillis;
+        private long lastSeenEpochMillis;
     }
 
     private static final class PersistentGuiMessageTag {
@@ -731,6 +749,15 @@ public final class ChatHistoryManager {
                 json.addProperty("source", message.source);
             }
             json.add("tag", serializePersistentTag(message.tag));
+            if (message.stackCount > 1) {
+                json.addProperty("stackCount", message.stackCount);
+                if (message.firstSeenEpochMillis > 0L) {
+                    json.addProperty("firstSeenEpochMillis", message.firstSeenEpochMillis);
+                }
+                if (message.lastSeenEpochMillis > 0L) {
+                    json.addProperty("lastSeenEpochMillis", message.lastSeenEpochMillis);
+                }
+            }
             array.add(json);
         }
 
@@ -755,6 +782,9 @@ public final class ChatHistoryManager {
             message.signature = json.has("signature") ? json.get("signature") : JsonNull.INSTANCE;
             message.source = getAsNullableString(json, "source");
             message.tag = deserializeTag(json.get("tag"));
+            message.stackCount = Math.max(1, getAsInt(json, "stackCount", 1));
+            message.firstSeenEpochMillis = Math.max(0L, getAsLong(json, "firstSeenEpochMillis", 0L));
+            message.lastSeenEpochMillis = Math.max(0L, getAsLong(json, "lastSeenEpochMillis", 0L));
             messages.add(message);
         }
 
@@ -818,6 +848,16 @@ public final class ChatHistoryManager {
         message.content = encodeComponent(content);
         message.signature = encodeSignature(guiMessage.signature());
         message.tag = serializeTag(guiMessage.tag());
+        MessageStacker.StackEntry<?> stackEntry = ChatMessageStackManager.getEntry(guiMessage);
+        if (stackEntry != null && stackEntry.count() > 1) {
+            message.stackCount = stackEntry.count();
+            if (stackEntry.firstSeen() != null && !Instant.EPOCH.equals(stackEntry.firstSeen())) {
+                message.firstSeenEpochMillis = stackEntry.firstSeen().toEpochMilli();
+            }
+            if (stackEntry.lastSeen() != null && !Instant.EPOCH.equals(stackEntry.lastSeen())) {
+                message.lastSeenEpochMillis = stackEntry.lastSeen().toEpochMilli();
+            }
+        }
         return message;
     }
 
@@ -864,8 +904,8 @@ public final class ChatHistoryManager {
         }
     }
 
-    private static List<GuiMessage> deserializeMessages(List<PersistentChatMessage> storedMessages) {
-        List<GuiMessage> messages = new ArrayList<>();
+    private static List<DeserializedChatMessage> deserializeMessagesWithStack(List<PersistentChatMessage> storedMessages) {
+        List<DeserializedChatMessage> messages = new ArrayList<>();
         if (storedMessages == null) {
             return messages;
         }
@@ -873,11 +913,15 @@ public final class ChatHistoryManager {
         for (PersistentChatMessage storedMessage : storedMessages) {
             GuiMessage message = deserializeMessage(storedMessage);
             if (message != null) {
-                messages.add(message);
+                messages.add(new DeserializedChatMessage(
+                        message,
+                        storedMessage.stackCount,
+                        storedMessage.firstSeenEpochMillis,
+                        storedMessage.lastSeenEpochMillis));
             }
         }
 
-        return HistoryBoundary.omitLegacyLines(messages, ChatHistoryManager::plainText);
+        return HistoryBoundary.omitLegacyLines(messages, entry -> plainText(entry.message()));
     }
 
     private static GuiMessage deserializeMessage(PersistentChatMessage storedMessage) {
