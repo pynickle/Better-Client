@@ -1,15 +1,24 @@
 package com.euphony.better_client.mixin;
 
 import com.euphony.better_client.config.Config;
+import com.euphony.better_client.mixin.accessor.DelayedMessageDeletionAccessor;
 import com.euphony.better_client.service.ChatHistoryManager;
+import com.euphony.better_client.service.ChatMessageStackManager;
 import com.euphony.better_client.service.HistoryBoundaryRenderer;
+import com.euphony.better_client.service.MessageStacker;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.components.ComponentRenderUtils;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MessageSignature;
+import net.minecraft.util.FormattedCharSequence;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,7 +30,9 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.Iterator;
 import java.util.List;
+import java.util.ListIterator;
 
 import static com.euphony.better_client.BetterClient.config;
 
@@ -39,6 +50,16 @@ public abstract class ChatComponentMixin {
 
     @Shadow
     private int chatScrollbarPos;
+
+    @Shadow
+    private boolean newMessageSinceScroll;
+
+    @Shadow
+    public abstract boolean isChatFocused();
+
+    @Shadow
+    private void refreshTrimmedMessages() {
+    }
 
     @Shadow
     public int getLinesPerPage() {
@@ -84,7 +105,134 @@ public abstract class ChatComponentMixin {
     private void better_client$clear(boolean history, CallbackInfo ci) {
         if (ChatHistoryManager.shouldCancelVanillaClear(history)) {
             ci.cancel();
+            return;
         }
+        ChatMessageStackManager.clear();
+    }
+
+    @WrapOperation(
+            method =
+                    "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target =
+                            "Lnet/minecraft/client/gui/components/ChatComponent;addMessageToDisplayQueue(Lnet/minecraft/client/multiplayer/chat/GuiMessage;)V"))
+    private void better_client$stackIncomingMessage(
+            ChatComponent instance, GuiMessage message, Operation<Void> original) {
+        MessageStacker.MatchResult<GuiMessage, MessageSignature> match =
+                ChatMessageStackManager.onIncomingMessage(message, this.allMessages);
+        if (match == null) {
+            original.call(instance, message);
+            return;
+        }
+
+        int oldScrollPos = this.chatScrollbarPos;
+        boolean preserveScroll = this.isChatFocused() && oldScrollPos > 0;
+        this.allMessages.remove(match.replacedMessage());
+        int removedBelowViewport = better_client$removeTrimmedLines(match.replacedMessage(), oldScrollPos);
+
+        if (preserveScroll) {
+            this.chatScrollbarPos = 0;
+        }
+        original.call(instance, message);
+        if (preserveScroll) {
+            int addedLines = 0;
+            for (GuiMessage.Line line : this.trimmedMessages) {
+                if (line.parent() == message) {
+                    addedLines++;
+                } else {
+                    break;
+                }
+            }
+            this.newMessageSinceScroll = true;
+            this.chatScrollbarPos = MessageStacker.adjustScrollPos(
+                    oldScrollPos, removedBelowViewport, addedLines, this.trimmedMessages.size(), this.getLinesPerPage());
+        }
+    }
+
+    @WrapOperation(
+            method = "addMessageToDisplayQueue(Lnet/minecraft/client/multiplayer/chat/GuiMessage;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/multiplayer/chat/GuiMessage;splitLines(Lnet/minecraft/client/gui/Font;I)Ljava/util/List;"))
+    private List<FormattedCharSequence> better_client$wrapWithStackCounter(
+            GuiMessage message, Font font, int maxWidth, Operation<List<FormattedCharSequence>> original) {
+        Component displayContent = ChatMessageStackManager.displayContent(message);
+        if (displayContent == message.content()) {
+            return original.call(message, font, maxWidth);
+        }
+        int effectiveMaxWidth = maxWidth;
+        GuiMessageTag tag = message.tag();
+        if (tag != null && tag.icon() != null) {
+            effectiveMaxWidth -= tag.icon().width + 4 + 2;
+        }
+        return ComponentRenderUtils.wrapComponents(displayContent, effectiveMaxWidth, font);
+    }
+
+    @Inject(method = "addMessageToQueue(Lnet/minecraft/client/multiplayer/chat/GuiMessage;)V", at = @At("TAIL"))
+    private void better_client$pruneStackMetadata(GuiMessage message, CallbackInfo ci) {
+        ChatMessageStackManager.pruneIfNeeded(this.allMessages);
+    }
+
+    @Inject(
+            method = "deleteMessageOrDelay(Lnet/minecraft/network/chat/MessageSignature;)Lnet/minecraft/client/gui/components/ChatComponent$DelayedMessageDeletion;",
+            at = @At("HEAD"),
+            cancellable = true)
+    private void better_client$handleStackedDeletion(
+            MessageSignature signature, CallbackInfoReturnable<ChatComponent.DelayedMessageDeletion> cir) {
+        if (signature == null) {
+            return;
+        }
+        int time = this.minecraft.gui.getGuiTicks();
+        ListIterator<GuiMessage> iterator = this.allMessages.listIterator();
+        while (iterator.hasNext()) {
+            GuiMessage message = iterator.next();
+            if (!ChatMessageStackManager.containsSignature(message, signature)) {
+                continue;
+            }
+            int deletableAfter = message.addedTime() + 60;
+            if (time < deletableAfter) {
+                cir.setReturnValue(DelayedMessageDeletionAccessor.better_client$create(signature, deletableAfter));
+                return;
+            }
+
+            MessageStacker.DeletionResult<MessageSignature> result =
+                    ChatMessageStackManager.handleSignatureDeletion(message, signature);
+            if (result == null || result.deleteWholeEntry()) {
+                return;
+            }
+            if (signature.equals(message.signature())) {
+                GuiMessage replacement = new GuiMessage(
+                        message.addedTime(),
+                        message.content(),
+                        result.replacementSignature(),
+                        message.source(),
+                        message.tag());
+                iterator.set(replacement);
+                ChatMessageStackManager.replaceHandle(message, replacement);
+            }
+            this.refreshTrimmedMessages();
+            cir.setReturnValue(null);
+            return;
+        }
+    }
+
+    @Unique
+    private int better_client$removeTrimmedLines(GuiMessage target, int oldScrollPos) {
+        int removedBelowViewport = 0;
+        int originalIndex = 0;
+        Iterator<GuiMessage.Line> iterator = this.trimmedMessages.iterator();
+        while (iterator.hasNext()) {
+            GuiMessage.Line line = iterator.next();
+            if (line.parent() == target) {
+                if (originalIndex < oldScrollPos) {
+                    removedBelowViewport++;
+                }
+                iterator.remove();
+            }
+            originalIndex++;
+        }
+        return removedBelowViewport;
     }
 
     @Unique

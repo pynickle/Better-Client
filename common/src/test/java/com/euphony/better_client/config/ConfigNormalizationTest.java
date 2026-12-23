@@ -7,6 +7,7 @@ import com.euphony.better_client.config.option.TotemBarRenderMode;
 import com.euphony.better_client.config.option.TradingHudPos;
 import com.euphony.better_client.service.BundlePanelSession;
 import com.euphony.better_client.service.HistoryBoundary;
+import com.euphony.better_client.service.MessageStacker;
 import com.euphony.better_client.utils.enums.DurabilityTooltipStyle;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +31,8 @@ class ConfigNormalizationTest {
                   "enableNoExperimentalWarning": "unknown_mode",
                   "enableFoodBarWhileMounted": "enabled",
                   "enableExperienceBarWhileMounted": "DISABLED",
-                  "enableHideAmbientEffects": null
+                  "enableHideAmbientEffects": null,
+                  "enableMessageStacking": "enabled"
                 }
                 """;
 
@@ -42,6 +44,7 @@ class ConfigNormalizationTest {
         assertEquals(AutoAdaptMode.ENABLED, parsed.enableFoodBarWhileMounted);
         assertEquals(AutoAdaptMode.DISABLED, parsed.enableExperienceBarWhileMounted);
         assertEquals(AutoAdaptMode.AUTO, parsed.enableHideAmbientEffects);
+        assertEquals(AutoAdaptMode.ENABLED, parsed.enableMessageStacking);
         assertTrue(parsed.hideAmbientEffectHud);
         assertTrue(parsed.hideAmbientEffectParticles);
     }
@@ -58,6 +61,10 @@ class ConfigNormalizationTest {
                   "newItemMarkerPosition": null,
                   "posFormat": null,
                   "chatHistorySeparatorTemplate": null,
+                  "enableMessageStacking": null,
+                  "messageStackLookbackWindow": 0,
+                  "messageStackMaxTimeWindowSeconds": -20,
+                  "messageStackCounterTemplate": "   ",
                   "clickThroughContainers": null,
                   "chatMaxMessages": -50,
                   "fadingOutDuration": 0.0,
@@ -83,6 +90,10 @@ class ConfigNormalizationTest {
         assertEquals(NewItemMarkerPosition.UPPER_LEFT, parsed.newItemMarkerPosition);
         assertEquals(Config.DEFAULTS.posFormat, parsed.posFormat);
         assertEquals(HistoryBoundary.DEFAULT_TEMPLATE, parsed.chatHistorySeparatorTemplate);
+        assertEquals(AutoAdaptMode.AUTO, parsed.enableMessageStacking);
+        assertEquals(1, parsed.messageStackLookbackWindow);
+        assertEquals(0, parsed.messageStackMaxTimeWindowSeconds);
+        assertEquals(MessageStacker.DEFAULT_COUNTER_TEMPLATE, parsed.messageStackCounterTemplate);
         assertFalse(parsed.clickThroughContainers.isEmpty());
 
         assertEquals(Config.MIN_CHAT_MAX_MESSAGES, parsed.chatMaxMessages);

@@ -2,9 +2,13 @@ package com.euphony.better_client.config.screen.category;
 
 import com.euphony.better_client.config.Config;
 import com.euphony.better_client.config.ConfigUtils;
+import com.euphony.better_client.config.option.AutoAdaptMode;
 import com.euphony.better_client.config.screen.ChatSeparatorTemplateScreen;
+import com.euphony.better_client.service.ChatMessageStackManager;
+import com.euphony.better_client.service.MessageStacker;
 import dev.isxander.yacl3.api.*;
 import dev.isxander.yacl3.api.controller.ColorControllerBuilder;
+import dev.isxander.yacl3.api.controller.EnumControllerBuilder;
 import dev.isxander.yacl3.api.controller.IntegerFieldControllerBuilder;
 import dev.isxander.yacl3.api.controller.StringControllerBuilder;
 import net.minecraft.client.Minecraft;
@@ -20,6 +24,7 @@ import static com.euphony.better_client.config.screen.YACLConfigScreen.CLIENT_CA
 
 public class ChatConfigScreen {
     private static final String BETTER_CHAT_GROUP = "better_chat";
+    private static final String MESSAGE_STACKING_GROUP = "message_stacking";
     private static final String TIMESTAMP_GROUP = "timestamp";
     private static final String MENTION_GROUP = "mentions";
     private static final String CHAT_FORMATTER_GROUP = "chat_formatter";
@@ -85,6 +90,47 @@ public class ChatConfigScreen {
                 .action((screen, opt) -> Minecraft.getInstance().setScreen(new ChatSeparatorTemplateScreen(screen)))
                 .build();
 
+        Option<AutoAdaptMode> enableMessageStackingOpt = ConfigUtils.<AutoAdaptMode>getGenericOption(
+                        "enableMessageStacking")
+                .binding(
+                        DEFAULTS.enableMessageStacking,
+                        () -> config.enableMessageStacking,
+                        newVal -> config.enableMessageStacking = newVal)
+                .controller(opt -> EnumControllerBuilder.create(opt)
+                        .enumClass(AutoAdaptMode.class)
+                        .formatValue(ConfigUtils.AUTO_ADAPT_MODE_VALUE_FORMATTER))
+                .build();
+
+        Option<Integer> messageStackLookbackWindowOpt = ConfigUtils.<Integer>getGenericOption(
+                        "messageStackLookbackWindow")
+                .binding(
+                        DEFAULTS.messageStackLookbackWindow,
+                        () -> config.messageStackLookbackWindow,
+                        newVal -> config.messageStackLookbackWindow = newVal)
+                .controller(opt -> IntegerFieldControllerBuilder.create(opt)
+                        .range(1, MessageStacker.MAX_LOOKBACK_WINDOW))
+                .build();
+
+        Option<Integer> messageStackMaxTimeWindowSecondsOpt = ConfigUtils.<Integer>getGenericOption(
+                        "messageStackMaxTimeWindowSeconds")
+                .binding(
+                        DEFAULTS.messageStackMaxTimeWindowSeconds,
+                        () -> config.messageStackMaxTimeWindowSeconds,
+                        newVal -> config.messageStackMaxTimeWindowSeconds = newVal)
+                .controller(opt -> IntegerFieldControllerBuilder.create(opt)
+                        .range(0, MessageStacker.MAX_TIME_WINDOW_SECONDS)
+                        .formatValue(value -> Component.literal(value + "s")))
+                .build();
+
+        Option<String> messageStackCounterTemplateOpt = ConfigUtils.<String>getGenericOption(
+                        "messageStackCounterTemplate")
+                .binding(
+                        DEFAULTS.messageStackCounterTemplate,
+                        () -> config.messageStackCounterTemplate,
+                        newVal -> config.messageStackCounterTemplate = newVal)
+                .controller(StringControllerBuilder::create)
+                .build();
+
         Option<Boolean> enableChatFormatterOpt = ConfigUtils.buildBooleanOption(
                 "enableChatFormatter",
                 DEFAULTS.enableChatFormatter,
@@ -109,6 +155,14 @@ public class ChatConfigScreen {
                                 .option(chatHistorySeparatorTemplateOpt)
                                 .build())
                         .group(OptionGroup.createBuilder()
+                                .name(ConfigUtils.getGroupName(CLIENT_CATEGORY, MESSAGE_STACKING_GROUP))
+                                .options(List.of(
+                                        enableMessageStackingOpt,
+                                        messageStackLookbackWindowOpt,
+                                        messageStackMaxTimeWindowSecondsOpt,
+                                        messageStackCounterTemplateOpt))
+                                .build())
+                        .group(OptionGroup.createBuilder()
                                 .name(ConfigUtils.getGroupName(CLIENT_CATEGORY, TIMESTAMP_GROUP))
                                 .options(List.of(enableTimeStampOpt, timeStampColorOpt))
                                 .build())
@@ -121,7 +175,10 @@ public class ChatConfigScreen {
                                 .options(List.of(enableChatFormatterOpt, posFormatOpt))
                                 .build())
                         .build())
-                .save(Config::save)
+                .save(() -> {
+                    Config.save();
+                    ChatMessageStackManager.refreshVisibleChat();
+                })
                 .build()
                 .generateScreen(parent);
     }

@@ -9,6 +9,7 @@ import com.euphony.better_client.config.option.TradingHudPos;
 import com.euphony.better_client.platform.Platform;
 import com.euphony.better_client.service.HistoryBoundary;
 import com.euphony.better_client.service.BundlePanelSession;
+import com.euphony.better_client.service.MessageStacker;
 import com.euphony.better_client.utils.enums.DurabilityTooltipStyle;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -140,6 +141,11 @@ public class Config {
     public boolean enablePersistentChatStorage = true;
     public String chatHistorySeparatorTemplate = HistoryBoundary.DEFAULT_TEMPLATE;
 
+    public AutoAdaptMode enableMessageStacking = AutoAdaptMode.AUTO;
+    public int messageStackLookbackWindow = MessageStacker.DEFAULT_LOOKBACK_WINDOW;
+    public int messageStackMaxTimeWindowSeconds = MessageStacker.DEFAULT_TIME_WINDOW_SECONDS;
+    public String messageStackCounterTemplate = MessageStacker.DEFAULT_COUNTER_TEMPLATE;
+
     public boolean enableBookSaveConfirmation = true;
 
     public boolean enableDisplayRemainingSales = true;
@@ -267,6 +273,7 @@ public class Config {
         if (enableExperienceBarWhileMounted == null) enableExperienceBarWhileMounted = AutoAdaptMode.AUTO;
         if (enableHideAmbientEffects == null) enableHideAmbientEffects = AutoAdaptMode.AUTO;
         if (enableBiomeTitle == null) enableBiomeTitle = AutoAdaptMode.AUTO;
+        if (enableMessageStacking == null) enableMessageStacking = AutoAdaptMode.AUTO;
         if (durabilityTooltipStyle == null) durabilityTooltipStyle = DurabilityTooltipStyle.NUMBER;
         if (tradingHudPos == null) tradingHudPos = TradingHudPos.TOP_RIGHT;
         if (totemBarRenderMode == null) totemBarRenderMode = TotemBarRenderMode.COMBINED;
@@ -274,6 +281,9 @@ public class Config {
         if (newItemMarkerPosition == null) newItemMarkerPosition = NewItemMarkerPosition.UPPER_LEFT;
         if (posFormat == null) posFormat = DEFAULTS.posFormat;
         if (chatHistorySeparatorTemplate == null) chatHistorySeparatorTemplate = HistoryBoundary.DEFAULT_TEMPLATE;
+        if (messageStackCounterTemplate == null || messageStackCounterTemplate.isBlank()) {
+            messageStackCounterTemplate = MessageStacker.DEFAULT_COUNTER_TEMPLATE;
+        }
 
         if (clickThroughContainers == null) {
             clickThroughContainers = new ArrayList<>(DEFAULTS.clickThroughContainers);
@@ -288,6 +298,9 @@ public class Config {
         }
 
         chatMaxMessages = clampChatMaxMessages(chatMaxMessages);
+        messageStackLookbackWindow = Math.clamp(messageStackLookbackWindow, 1, MessageStacker.MAX_LOOKBACK_WINDOW);
+        messageStackMaxTimeWindowSeconds =
+                Math.clamp(messageStackMaxTimeWindowSeconds, 0, MessageStacker.MAX_TIME_WINDOW_SECONDS);
         fadingOutDuration = clampFinite(fadingOutDuration, 0.5, 60.0, DEFAULTS.fadingOutDuration);
         speedMultiplier = clampFinite(speedMultiplier, 0.1, 20.0, DEFAULTS.speedMultiplier);
         displayDuration = clampFinite(displayDuration, 0.0, 60.0, DEFAULTS.displayDuration);
@@ -337,6 +350,10 @@ public class Config {
 
     public boolean isHideAmbientEffectsEnabled() {
         return enableHideAmbientEffects.resolve(!LoadedMods.HIDDEN_BEACON_HUD_AND_PARTICLES_LOADED);
+    }
+
+    public boolean isMessageStackingEnabled() {
+        return enableMessageStacking.resolve(!LoadedMods.MESSAGE_STACKING_MOD_LOADED);
     }
 
     public static void save() {
@@ -390,6 +407,8 @@ public class Config {
         private static final boolean LEAVE_MY_BARS_ALONE_LOADED = LOADED_MOD_IDS.contains("leavemybarsalone");
         private static final boolean TRAVELERS_TITLES_LOADED = LOADED_MOD_IDS.contains("travelerstitles");
         private static final boolean HIDDEN_BEACON_HUD_AND_PARTICLES_LOADED = LOADED_MOD_IDS.contains("hbhap");
+        private static final boolean MESSAGE_STACKING_MOD_LOADED =
+                containsAny(LOADED_MOD_IDS, "compactchat", "compact-chat", "chatpatches");
     }
 
 }

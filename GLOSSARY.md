@@ -15,6 +15,20 @@ The newest real message still in the restored span.
 The real chat messages loaded by the current restore.
 _Avoid_: Restored history, old chat
 
+## Message stacking
+
+**Message stacking**:
+Combining repeated chat messages into one entry with a **stack counter** instead of showing each copy separately.
+_Avoid_: Folding, collapsing, deduplication, compacting
+
+**Stack counter**:
+The badge rendered alongside a stacked message showing how many repeated copies it represents; it is not part of the chat message itself.
+_Avoid_: Dupe counter, occurrence suffix, badge text
+
+**Lookback window**:
+The bound on how far back **message stacking** searches for a match, limited by both message count and elapsed time since the previous occurrence; it never crosses the **history boundary**.
+_Avoid_: Compact distance, search depth, history window
+
 ## Bundle up
 
 **Bundle up**:
