@@ -40,6 +40,8 @@
   "text.better_client.chat_separator.desc": "绘制在已恢复聊天的上方。默认：&8[&7Restored &f{disconnect_datetime}&8]。占位符：{disconnect_time}、{disconnect_date}、{disconnect_datetime}。可使用 & 设置颜色。",
   "text.better_client.chat_separator.placeholder": "&8[&7Restored &f{disconnect_datetime}&8]",
   "text.better_client.chat_separator.reset": "重置",
+  "text.better_client.message_stacking.tooltip.range": "重复 %s 次\n首次：%s\n最新：%s\n%s",
+  "text.better_client.message_stacking.tooltip.count_only": "重复 %s 次",
   "text.better_client.click_through.active": "点击穿透：§a已启用",
   "text.better_client.click_through.inactive": "点击穿透：§c已禁用",
 
@@ -87,6 +89,16 @@
   "yacl3.config.better_client:config.enablePersistentChatStorage.desc": "将保留的聊天历史（包括格式化聊天组件与可用的消息元数据）写入本地压缩 JSON 文件，使其在重启游戏后仍可恢复。需要启用聊天历史保留。",
   "yacl3.config.better_client:config.chatHistorySeparatorTemplate.button": "编辑历史边界",
   "yacl3.config.better_client:config.chatHistorySeparatorTemplate.desc": "绘制在已恢复聊天上方的横幅。默认：&8[&7Restored &f{disconnect_datetime}&8]。占位符：{disconnect_time}、{disconnect_date}、{disconnect_datetime}。",
+
+  "yacl3.config.better_client:config.category.client.group.message_stacking": "重复消息合并",
+  "yacl3.config.better_client:config.enableMessageStacking": "启用重复消息合并",
+  "yacl3.config.better_client:config.enableMessageStacking.desc": "将重复的聊天消息合并为一条并显示计数徽标，不污染原始消息和聊天日志。自动模式下若检测到 Compact Chat 或 Chat Patches 将自动让权。",
+  "yacl3.config.better_client:config.messageStackLookbackWindow": "回溯窗口条数",
+  "yacl3.config.better_client:config.messageStackLookbackWindow.desc": "向前检查最近多少条聊天消息进行匹配。设为 1 仅合并连续重复消息，且绝不跨过历史边界。",
+  "yacl3.config.better_client:config.messageStackMaxTimeWindowSeconds": "最大时间窗口",
+  "yacl3.config.better_client:config.messageStackMaxTimeWindowSeconds.desc": "允许合并的最大相邻重复时间间隔（秒）。设为 0 表示不限制时间。",
+  "yacl3.config.better_client:config.messageStackCounterTemplate": "计数徽标模板",
+  "yacl3.config.better_client:config.messageStackCounterTemplate.desc": "合并后显示在消息末尾的计数徽标格式。默认：&7(x{count})。支持占位符：{count}、{first_time}、{last_time}，可使用 & 设置颜色与样式。",
 
   "yacl3.config.better_client:config.category.client.group.timestamp": "时间戳",
   "yacl3.config.better_client:config.enableTimeStamp": "启用时间戳",

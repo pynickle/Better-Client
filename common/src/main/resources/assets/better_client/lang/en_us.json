@@ -40,6 +40,8 @@
   "text.better_client.chat_separator.desc": "Drawn above the restored span. Default: &8[&7Restored &f{disconnect_datetime}&8]. Placeholders: {disconnect_time}, {disconnect_date}, {disconnect_datetime}. Use & for color codes.",
   "text.better_client.chat_separator.placeholder": "&8[&7Restored &f{disconnect_datetime}&8]",
   "text.better_client.chat_separator.reset": "Reset",
+  "text.better_client.message_stacking.tooltip.range": "Repeated %s times\nFirst: %s\nLatest: %s\n%s",
+  "text.better_client.message_stacking.tooltip.count_only": "Repeated %s times",
   "text.better_client.click_through.active": "Click Through: §aEnabled",
   "text.better_client.click_through.inactive": "Click Through: §cDisabled",
 
@@ -87,6 +89,16 @@
   "yacl3.config.better_client:config.enablePersistentChatStorage.desc": "Save retained chat history, including formatted chat components and available message metadata, to a local compact JSON file so it survives game restarts. Requires Chat History Retention.",
   "yacl3.config.better_client:config.chatHistorySeparatorTemplate.button": "Edit History Boundary",
   "yacl3.config.better_client:config.chatHistorySeparatorTemplate.desc": "Banner drawn above the restored span. Default: &8[&7Restored &f{disconnect_datetime}&8]. Placeholders: {disconnect_time}, {disconnect_date}, {disconnect_datetime}.",
+
+  "yacl3.config.better_client:config.category.client.group.message_stacking": "Message Stacking",
+  "yacl3.config.better_client:config.enableMessageStacking": "Enable Message Stacking",
+  "yacl3.config.better_client:config.enableMessageStacking.desc": "Combines repeated chat messages into one entry with a stack counter without altering the stored message or chat logs. Auto yields when Compact Chat or Chat Patches is loaded.",
+  "yacl3.config.better_client:config.messageStackLookbackWindow": "Lookback Window",
+  "yacl3.config.better_client:config.messageStackLookbackWindow.desc": "How many recent chat messages behind the newest one are checked for a match. 1 matches only consecutive repeats, and matching never crosses the history boundary.",
+  "yacl3.config.better_client:config.messageStackMaxTimeWindowSeconds": "Max Time Window",
+  "yacl3.config.better_client:config.messageStackMaxTimeWindowSeconds.desc": "Maximum elapsed seconds since the previous occurrence for a repeat to stack. Set to 0 for no time limit.",
+  "yacl3.config.better_client:config.messageStackCounterTemplate": "Stack Counter Template",
+  "yacl3.config.better_client:config.messageStackCounterTemplate.desc": "Format of the stack counter shown after a stacked message. Default: &7(x{count}). Placeholders: {count}, {first_time}, {last_time}. Use & for color codes.",
 
   "yacl3.config.better_client:config.category.client.group.timestamp": "Timestamp",
   "yacl3.config.better_client:config.enableTimeStamp": "Enable Time Stamp",
