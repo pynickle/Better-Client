@@ -5,6 +5,7 @@ import com.euphony.better_client.utils.FormatUtils;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -34,6 +35,12 @@ public final class MessageStacker<M, S> {
 
     private static final DateTimeFormatter SHORT_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT);
+    private static final DateTimeFormatter DATE_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.ROOT);
+    private static final DateTimeFormatter MONTH_DAY_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("MM/dd HH:mm:ss", Locale.ROOT);
+    private static final DateTimeFormatter FULL_DATE_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss", Locale.ROOT);
 
     // Conservative leading clock pattern covering common client timestamp mods and server plugins:
     // bracketed ([15:30:12], [15:30], [3:30 PM], (15:30:12), <15:30:12>) or bare HH:mm:ss with trailing whitespace.
@@ -264,6 +271,29 @@ public final class MessageStacker<M, S> {
         return LEGACY_COLOR_PATTERN.matcher(formatted).replaceAll("\u00A7$1");
     }
 
+    public static TimeSpanText formatTimeSpan(Instant firstSeen, Instant lastSeen, ZoneId zone) {
+        if (firstSeen == null || Instant.EPOCH.equals(firstSeen)) {
+            return null;
+        }
+        ZoneId effectiveZone = zone == null ? ZoneId.systemDefault() : zone;
+        Instant effectiveLast = lastSeen == null || Instant.EPOCH.equals(lastSeen) ? firstSeen : lastSeen;
+        ZonedDateTime first = firstSeen.atZone(effectiveZone);
+        ZonedDateTime last = effectiveLast.atZone(effectiveZone);
+
+        if (first.toLocalDate().equals(last.toLocalDate())) {
+            String firstText = SHORT_TIME_FORMATTER.format(first);
+            String lastText = SHORT_TIME_FORMATTER.format(last);
+            String range = firstText.equals(lastText) ? firstText : firstText + " - " + lastText;
+            return new TimeSpanText(range, DATE_FORMATTER.format(first));
+        }
+        if (first.getYear() == last.getYear()) {
+            return new TimeSpanText(
+                    MONTH_DAY_TIME_FORMATTER.format(first) + " - " + MONTH_DAY_TIME_FORMATTER.format(last), null);
+        }
+        return new TimeSpanText(
+                FULL_DATE_TIME_FORMATTER.format(first) + " - " + FULL_DATE_TIME_FORMATTER.format(last), null);
+    }
+
     public static int adjustScrollPos(
             int oldScrollPos, int removedBelowViewport, int addedLines, int totalLines, int linesPerPage) {
         if (oldScrollPos <= 0) {
@@ -308,5 +338,8 @@ public final class MessageStacker<M, S> {
     }
 
     public record DeletionResult<S>(boolean deleteWholeEntry, StackEntry<S> remainingEntry, S replacementSignature) {
+    }
+
+    public record TimeSpanText(String range, String sharedDate) {
     }
 }

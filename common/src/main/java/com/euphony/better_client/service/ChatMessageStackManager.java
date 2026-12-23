@@ -1,17 +1,16 @@
 package com.euphony.better_client.service;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import static com.euphony.better_client.BetterClient.config;
@@ -21,8 +20,6 @@ import static com.euphony.better_client.BetterClient.config;
  */
 public final class ChatMessageStackManager {
     private static final int PRUNE_SLACK = 16;
-    private static final DateTimeFormatter FULL_DATE_TIME_FORMATTER =
-            DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss", Locale.ROOT);
 
     private static final MessageStacker<GuiMessage, MessageSignature> STACKER = new MessageStacker<>();
 
@@ -141,20 +138,19 @@ public final class ChatMessageStackManager {
     }
 
     private static Component buildRangeTooltip(MessageStacker.StackEntry<MessageSignature> entry, ZoneId zone) {
-        if (entry.firstSeen() == null || Instant.EPOCH.equals(entry.firstSeen())) {
-            return Component.translatable("text.better_client.message_stacking.tooltip.count_only", entry.count());
+        MessageStacker.TimeSpanText span = MessageStacker.formatTimeSpan(entry.firstSeen(), entry.lastSeen(), zone);
+        if (span == null) {
+            return Component.translatable("text.better_client.message_stacking.tooltip.count_only", entry.count())
+                    .withStyle(ChatFormatting.GRAY);
         }
-        ZonedDateTime first = entry.firstSeen().atZone(zone);
-        Instant effectiveLast = entry.lastSeen() == null || Instant.EPOCH.equals(entry.lastSeen())
-                ? entry.firstSeen()
-                : entry.lastSeen();
-        ZonedDateTime last = effectiveLast.atZone(zone);
-        return Component.translatable(
-                "text.better_client.message_stacking.tooltip.range",
-                entry.count(),
-                FULL_DATE_TIME_FORMATTER.format(first),
-                FULL_DATE_TIME_FORMATTER.format(last),
-                "UTC" + last.getOffset());
+        MutableComponent tooltip = Component.literal(span.range()).withStyle(ChatFormatting.WHITE);
+        MutableComponent summary = span.sharedDate() != null
+                ? Component.translatable(
+                        "text.better_client.message_stacking.tooltip.summary_with_date",
+                        entry.count(),
+                        span.sharedDate())
+                : Component.translatable("text.better_client.message_stacking.tooltip.count_only", entry.count());
+        return tooltip.append("\n").append(summary.withStyle(ChatFormatting.GRAY));
     }
 
     public record StackSnapshot(MessageStacker.StackEntry<MessageSignature> entry) {

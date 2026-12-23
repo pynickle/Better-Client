@@ -40,8 +40,8 @@
   "text.better_client.chat_separator.desc": "Drawn above the restored span. Default: &8[&7Restored &f{disconnect_datetime}&8]. Placeholders: {disconnect_time}, {disconnect_date}, {disconnect_datetime}. Use & for color codes.",
   "text.better_client.chat_separator.placeholder": "&8[&7Restored &f{disconnect_datetime}&8]",
   "text.better_client.chat_separator.reset": "Reset",
-  "text.better_client.message_stacking.tooltip.range": "Repeated %s times\nFirst: %s\nLatest: %s\n%s",
-  "text.better_client.message_stacking.tooltip.count_only": "Repeated %s times",
+  "text.better_client.message_stacking.tooltip.summary_with_date": "%s times (%s)",
+  "text.better_client.message_stacking.tooltip.count_only": "%s times",
   "text.better_client.click_through.active": "Click Through: §aEnabled",
   "text.better_client.click_through.inactive": "Click Through: §cDisabled",
 

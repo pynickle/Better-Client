@@ -261,4 +261,29 @@ class MessageStackerTest {
         // Clamped to max scroll (totalLines - linesPerPage)
         assertEquals(5, MessageStacker.adjustScrollPos(10, 0, 2, 15, 10));
     }
+
+    @Test
+    void formatsCompactTimeSpanForSameSecondSameDayCrossDayAndCrossYear() {
+        Instant t1 = Instant.parse("2026-12-23T15:30:01Z");
+        Instant t1SameSec = Instant.parse("2026-12-23T15:30:01.400Z");
+        Instant t2SameDay = Instant.parse("2026-12-23T15:30:12Z");
+        Instant t3NextDay = Instant.parse("2026-12-24T00:00:08Z");
+        Instant t4NextYear = Instant.parse("2027-01-01T00:00:05Z");
+
+        assertNull(MessageStacker.formatTimeSpan(null, t1, ZoneOffset.UTC));
+        assertNull(MessageStacker.formatTimeSpan(Instant.EPOCH, t1, ZoneOffset.UTC));
+
+        assertEquals(
+                new MessageStacker.TimeSpanText("15:30:01", "2026/12/23"),
+                MessageStacker.formatTimeSpan(t1, t1SameSec, ZoneOffset.UTC));
+        assertEquals(
+                new MessageStacker.TimeSpanText("15:30:01 - 15:30:12", "2026/12/23"),
+                MessageStacker.formatTimeSpan(t1, t2SameDay, ZoneOffset.UTC));
+        assertEquals(
+                new MessageStacker.TimeSpanText("12/23 15:30:01 - 12/24 00:00:08", null),
+                MessageStacker.formatTimeSpan(t1, t3NextDay, ZoneOffset.UTC));
+        assertEquals(
+                new MessageStacker.TimeSpanText("2026/12/23 15:30:01 - 2027/01/01 00:00:05", null),
+                MessageStacker.formatTimeSpan(t1, t4NextYear, ZoneOffset.UTC));
+    }
 }
