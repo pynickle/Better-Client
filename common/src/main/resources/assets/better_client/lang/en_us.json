@@ -34,14 +34,15 @@
   "info.better_client.tooltip.dimension.the_end": "The End",
   "info.better_client.tooltip.dimension.the_nether": "The Nether",
 
+  "info.better_client.message_stacking.summary_with_date": "%s times (%s)",
+  "info.better_client.message_stacking.count_only": "%s times",
+
   "text.better_client.help.missing": "§cCannot open config screen",
   "text.better_client.desc.help.missing": "§7Install YACL to access the config in-game.",
   "text.better_client.chat_separator.title": "Edit history boundary",
   "text.better_client.chat_separator.desc": "Drawn above the restored span. Default: &8[&7Restored &f{disconnect_datetime}&8]. Placeholders: {disconnect_time}, {disconnect_date}, {disconnect_datetime}. Use & for color codes.",
   "text.better_client.chat_separator.placeholder": "&8[&7Restored &f{disconnect_datetime}&8]",
   "text.better_client.chat_separator.reset": "Reset",
-  "text.better_client.message_stacking.tooltip.summary_with_date": "%s times (%s)",
-  "text.better_client.message_stacking.tooltip.count_only": "%s times",
   "text.better_client.click_through.active": "Click Through: §aEnabled",
   "text.better_client.click_through.inactive": "Click Through: §cDisabled",
 

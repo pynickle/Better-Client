@@ -190,12 +190,6 @@ public final class MessageStacker<M, S> {
         }
     }
 
-    public void remove(M message) {
-        if (message != null) {
-            entries.remove(message);
-        }
-    }
-
     public void clear() {
         entries.clear();
     }

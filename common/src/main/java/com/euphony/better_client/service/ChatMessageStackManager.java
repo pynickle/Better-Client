@@ -80,10 +80,6 @@ public final class ChatMessageStackManager {
         STACKER.replaceHandle(oldMessage, newMessage);
     }
 
-    public static void remove(GuiMessage message) {
-        STACKER.remove(message);
-    }
-
     public static void pruneIfNeeded(List<GuiMessage> presentMessages) {
         int presentSize = presentMessages == null ? 0 : presentMessages.size();
         if (STACKER.size() > presentSize + PRUNE_SLACK) {
@@ -140,16 +136,16 @@ public final class ChatMessageStackManager {
     private static Component buildRangeTooltip(MessageStacker.StackEntry<MessageSignature> entry, ZoneId zone) {
         MessageStacker.TimeSpanText span = MessageStacker.formatTimeSpan(entry.firstSeen(), entry.lastSeen(), zone);
         if (span == null) {
-            return Component.translatable("text.better_client.message_stacking.tooltip.count_only", entry.count())
+            return Component.translatable("info.better_client.message_stacking.count_only", entry.count())
                     .withStyle(ChatFormatting.GRAY);
         }
         MutableComponent tooltip = Component.literal(span.range()).withStyle(ChatFormatting.WHITE);
         MutableComponent summary = span.sharedDate() != null
                 ? Component.translatable(
-                        "text.better_client.message_stacking.tooltip.summary_with_date",
+                        "info.better_client.message_stacking.summary_with_date",
                         entry.count(),
                         span.sharedDate())
-                : Component.translatable("text.better_client.message_stacking.tooltip.count_only", entry.count());
+                : Component.translatable("info.better_client.message_stacking.count_only", entry.count());
         return tooltip.append("\n").append(summary.withStyle(ChatFormatting.GRAY));
     }
 

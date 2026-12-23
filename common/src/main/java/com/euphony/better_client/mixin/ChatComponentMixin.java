@@ -128,7 +128,10 @@ public abstract class ChatComponentMixin {
 
         int oldScrollPos = this.chatScrollbarPos;
         boolean preserveScroll = this.isChatFocused() && oldScrollPos > 0;
-        this.allMessages.remove(match.replacedMessage());
+        int replacedIndex = better_client$indexOfIdentity(this.allMessages, match.replacedMessage());
+        if (replacedIndex >= 0) {
+            this.allMessages.remove(replacedIndex);
+        }
         int removedBelowViewport = better_client$removeTrimmedLines(match.replacedMessage(), oldScrollPos);
 
         if (preserveScroll) {
@@ -144,9 +147,9 @@ public abstract class ChatComponentMixin {
                     break;
                 }
             }
-            this.newMessageSinceScroll = true;
             this.chatScrollbarPos = MessageStacker.adjustScrollPos(
                     oldScrollPos, removedBelowViewport, addedLines, this.trimmedMessages.size(), this.getLinesPerPage());
+            this.newMessageSinceScroll = this.chatScrollbarPos > 0;
         }
     }
 
@@ -210,11 +213,22 @@ public abstract class ChatComponentMixin {
                         message.tag());
                 iterator.set(replacement);
                 ChatMessageStackManager.replaceHandle(message, replacement);
+                ChatHistoryManager.replaceBoundaryHandle(message, replacement);
             }
             this.refreshTrimmedMessages();
             cir.setReturnValue(null);
             return;
         }
+    }
+
+    @Unique
+    private static int better_client$indexOfIdentity(List<GuiMessage> list, GuiMessage target) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i) == target) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     @Unique

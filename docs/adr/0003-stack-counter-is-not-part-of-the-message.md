@@ -2,7 +2,7 @@
 
 Repeated chat messages need a visible **stack counter**, but mutating the message's `Component` tree pollutes chat logs, clipboard copies, persistent storage, and mods that inspect message structure.
 
-**Message stacking** keeps the underlying chat message unmodified and stores stack state (count, first-seen time, and folded signatures) as side metadata. The **stack counter** is synthesized only when building display lines for rendering, and persisted in its own metadata fields rather than inside the message text.
+**Message stacking** keeps the underlying chat message unmodified and stores stack state (count, first-seen time, and stacked signatures) as side metadata. The **stack counter** is synthesized only when building display lines for rendering, and persisted in its own metadata fields rather than inside the message text.
 
 ## Considered Options
 

@@ -71,6 +71,10 @@ public final class ChatHistoryManager {
         return historyBoundary.contains(message);
     }
 
+    public static void replaceBoundaryHandle(GuiMessage oldMessage, GuiMessage newMessage) {
+        historyBoundary = historyBoundary.replaceHandle(oldMessage, newMessage);
+    }
+
     public static HistoryBoundary<GuiMessage> syncHistoryBoundary(List<GuiMessage> presentMessages) {
         historyBoundary = historyBoundary.retainPresent(presentMessages);
         return historyBoundary;
