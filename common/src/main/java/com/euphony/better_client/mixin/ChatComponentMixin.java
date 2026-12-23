@@ -140,9 +140,9 @@ public abstract class ChatComponentMixin {
         original.call(instance, message);
         if (preserveScroll) {
             int addedLines = better_client$countLeadingEntryLines();
-            this.newMessageSinceScroll = true;
             this.chatScrollbarPos = MessageStacker.adjustScrollPos(
                     oldScrollPos, removedBelowViewport, addedLines, this.trimmedMessages.size(), this.getLinesPerPage());
+            this.newMessageSinceScroll = this.chatScrollbarPos > 0;
         }
     }
 
@@ -153,8 +153,8 @@ public abstract class ChatComponentMixin {
                     target = "Lnet/minecraft/client/GuiMessage;content()Lnet/minecraft/network/chat/Component;"))
     private Component better_client$displayContentWithStackCounter(
             GuiMessage message, Operation<Component> original) {
-        Component displayContent = ChatMessageStackManager.displayContent(message);
-        return displayContent != null ? displayContent : original.call(message);
+        Component baseContent = original.call(message);
+        return ChatMessageStackManager.displayContent(message, baseContent);
     }
 
     @Inject(method = "addMessageToQueue(Lnet/minecraft/client/GuiMessage;)V", at = @At("TAIL"))
@@ -197,6 +197,7 @@ public abstract class ChatComponentMixin {
                         message.tag());
                 iterator.set(replacement);
                 ChatMessageStackManager.replaceHandle(message, replacement);
+                ChatHistoryManager.replaceBoundaryHandle(message, replacement);
             }
             this.refreshTrimmedMessages();
             cir.setReturnValue(null);

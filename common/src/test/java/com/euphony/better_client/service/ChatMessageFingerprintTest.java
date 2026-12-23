@@ -159,4 +159,19 @@ class ChatMessageFingerprintTest {
                 badge.getStyle().getHoverEvent());
         assertNull(badge.getStyle().getClickEvent());
     }
+
+    @Test
+    void midMessageTimestampIsNotStrippedAndFormatOnlyCounterDoesNotAddTrailingSpace() {
+        ZonedDateTime t1 = ZonedDateTime.of(2026, 12, 23, 15, 30, 1, 0, ZoneOffset.UTC);
+        ZonedDateTime t2 = ZonedDateTime.of(2026, 12, 23, 15, 30, 12, 0, ZoneOffset.UTC);
+
+        Component mid1 = Component.literal("log: ").append(BeautifiedChatEvent.createTimestampComponent(t1, 0xAAAAAA));
+        Component mid2 = Component.literal("log: ").append(BeautifiedChatEvent.createTimestampComponent(t2, 0xAAAAAA));
+        assertNotEquals(
+                ChatMessageFingerprint.analyze(mid1, null).fingerprint(),
+                ChatMessageFingerprint.analyze(mid2, null).fingerprint());
+
+        Component body = Component.literal("hi");
+        assertEquals("hi", ChatMessageFingerprint.synthesizeDisplay(body, "\u00A77", Component.literal("2 times")).getString());
+    }
 }

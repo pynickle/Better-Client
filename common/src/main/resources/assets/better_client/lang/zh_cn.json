@@ -34,14 +34,15 @@
   "info.better_client.tooltip.dimension.the_end": "末地",
   "info.better_client.tooltip.dimension.the_nether": "下界",
 
+  "info.better_client.message_stacking.summary_with_date": "%s 次 (%s)",
+  "info.better_client.message_stacking.count_only": "%s 次",
+
   "text.better_client.help.missing": "§c无法打开配置界面",
   "text.better_client.desc.help.missing": "§7安装 YACL 模组以在游戏内访问配置。",
   "text.better_client.chat_separator.title": "编辑历史边界",
   "text.better_client.chat_separator.desc": "绘制在已恢复聊天的上方。默认：&8[&7Restored &f{disconnect_datetime}&8]。占位符：{disconnect_time}、{disconnect_date}、{disconnect_datetime}。可使用 & 设置颜色。",
   "text.better_client.chat_separator.placeholder": "&8[&7Restored &f{disconnect_datetime}&8]",
   "text.better_client.chat_separator.reset": "重置",
-  "text.better_client.message_stacking.tooltip.summary_with_date": "%s 次 (%s)",
-  "text.better_client.message_stacking.tooltip.count_only": "%s 次",
   "text.better_client.click_through.active": "点击穿透：§a已启用",
   "text.better_client.click_through.inactive": "点击穿透：§c已禁用",
 

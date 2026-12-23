@@ -91,6 +91,21 @@ class HistoryBoundaryTest {
     }
 
     @Test
+    void replaceHandlePreservesAnchorAndSpanMembership() {
+        Line newest = new Line("newest");
+        Line older = new Line("older");
+        Line replacement = new Line("newest-updated");
+        HistoryBoundary<Line> boundary = HistoryBoundary.restore(List.of(newest, older), DISCONNECT);
+
+        HistoryBoundary<Line> updated = boundary.replaceHandle(newest, replacement);
+
+        assertSame(replacement, updated.anchor());
+        assertTrue(updated.contains(replacement));
+        assertFalse(updated.contains(newest));
+        assertEquals(List.of(replacement, older), updated.span());
+    }
+
+    @Test
     void sameTextIsNotTheSameMessage() {
         Line newest = new Line("same");
         Line older = new Line("older");

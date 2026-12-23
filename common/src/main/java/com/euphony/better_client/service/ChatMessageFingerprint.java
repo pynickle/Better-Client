@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.util.StringDecomposer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,8 +16,6 @@ import java.util.Optional;
  * display-only components with the stack counter without mutating the source message.
  */
 public final class ChatMessageFingerprint {
-    private static final char OBJECT_PLACEHOLDER = '\uFFFC';
-
     private ChatMessageFingerprint() {
     }
 
@@ -28,17 +25,13 @@ public final class ChatMessageFingerprint {
         }
 
         List<StyledRun> rawRuns = new ArrayList<>();
-        boolean[] skippedOwnTimestamp = {false};
-        collectRuns(content, Style.EMPTY, rawRuns, skippedOwnTimestamp);
+        LeadingScanState scanState = new LeadingScanState();
+        collectRuns(content, Style.EMPTY, rawRuns, scanState);
 
-        List<StyledRun> normalizedRuns = skippedOwnTimestamp[0] ? rawRuns : stripExternalTimestamp(rawRuns);
+        List<StyledRun> normalizedRuns = scanState.skippedOwnTimestamp ? rawRuns : stripExternalTimestamp(rawRuns);
         List<StyledRun> coalesced = coalesceRuns(normalizedRuns);
 
-        StringBuilder plain = new StringBuilder();
-        for (StyledRun run : coalesced) {
-            plain.append(run.text());
-        }
-        if (MessageStacker.isExcludedPlainText(plain.toString())) {
+        if (MessageStacker.isExcludedPlainText(joinRuns(coalesced))) {
             return new Analysis(null, false);
         }
 
@@ -51,8 +44,11 @@ public final class ChatMessageFingerprint {
         }
 
         HoverEvent hover = hoverTooltip == null ? null : new HoverEvent(HoverEvent.Action.SHOW_TEXT, hoverTooltip);
-        Component body = hover == null ? original : replaceFirstOwnTimestampHover(original, hover);
-        MutableComponent badge = parseLegacyStyledComponent(legacyCounter);
+        Component body = hover == null ? original : replaceLeadingOwnTimestampHover(original, hover);
+        MutableComponent badge = HistoryBoundaryRenderer.legacyLine(legacyCounter);
+        if (badge.getString().isEmpty()) {
+            return body;
+        }
         if (hover != null) {
             badge.setStyle(Style.EMPTY.withHoverEvent(hover));
         }
@@ -64,9 +60,11 @@ public final class ChatMessageFingerprint {
     }
 
     private static void collectRuns(
-            Component node, Style parentStyle, List<StyledRun> out, boolean[] skippedOwnTimestamp) {
-        if (!skippedOwnTimestamp[0] && BeautifiedChatEvent.isOwnTimestampComponent(node)) {
-            skippedOwnTimestamp[0] = true;
+            Component node, Style parentStyle, List<StyledRun> out, LeadingScanState scanState) {
+        if (!scanState.skippedOwnTimestamp
+                && !scanState.sawBodyText
+                && BeautifiedChatEvent.isOwnTimestampComponent(node)) {
+            scanState.skippedOwnTimestamp = true;
             return;
         }
 
@@ -75,12 +73,15 @@ public final class ChatMessageFingerprint {
                 (style, text) -> {
                     if (!text.isEmpty()) {
                         out.add(new StyledRun(text, style));
+                        if (!text.isBlank()) {
+                            scanState.sawBodyText = true;
+                        }
                     }
                     return Optional.empty();
                 },
                 resolved);
         for (Component sibling : node.getSiblings()) {
-            collectRuns(sibling, resolved, out, skippedOwnTimestamp);
+            collectRuns(sibling, resolved, out, scanState);
         }
     }
 
@@ -89,32 +90,12 @@ public final class ChatMessageFingerprint {
             return runs;
         }
 
-        StringBuilder full = new StringBuilder();
-        for (StyledRun run : runs) {
-            full.append(run.text());
-        }
-        String text = full.toString();
-
-        int scanStart = 0;
-        while (scanStart < text.length()
-                && (text.charAt(scanStart) == OBJECT_PLACEHOLDER || Character.isWhitespace(text.charAt(scanStart)))) {
-            if (text.charAt(scanStart) == OBJECT_PLACEHOLDER) {
-                scanStart++;
-                while (scanStart < text.length() && Character.isWhitespace(text.charAt(scanStart))) {
-                    scanStart++;
-                }
-            } else {
-                break;
-            }
-        }
-
-        int stripLength = MessageStacker.leadingTimestampLength(text.substring(scanStart));
+        String text = joinRuns(runs);
+        int stripLength = MessageStacker.leadingTimestampLength(text);
         if (stripLength <= 0) {
             return runs;
         }
 
-        int stripStart = scanStart;
-        int stripEnd = scanStart + stripLength;
         List<StyledRun> trimmed = new ArrayList<>(runs.size());
         int cursor = 0;
         for (StyledRun run : runs) {
@@ -123,15 +104,13 @@ public final class ChatMessageFingerprint {
             int runEnd = cursor + value.length();
             cursor = runEnd;
 
-            if (runEnd <= stripStart || runStart >= stripEnd) {
-                trimmed.add(run);
+            if (runEnd <= stripLength) {
                 continue;
             }
-            if (runStart < stripStart) {
-                trimmed.add(new StyledRun(value.substring(0, stripStart - runStart), run.style()));
-            }
-            if (runEnd > stripEnd) {
-                trimmed.add(new StyledRun(value.substring(stripEnd - runStart), run.style()));
+            if (runStart < stripLength) {
+                trimmed.add(new StyledRun(value.substring(stripLength - runStart), run.style()));
+            } else {
+                trimmed.add(run);
             }
         }
         return trimmed;
@@ -166,59 +145,78 @@ public final class ChatMessageFingerprint {
         return result;
     }
 
-    private static Component replaceFirstOwnTimestampHover(Component node, HoverEvent newHover) {
-        if (!containsOwnTimestamp(node)) {
-            return node;
+    private static String joinRuns(List<StyledRun> runs) {
+        StringBuilder builder = new StringBuilder();
+        for (StyledRun run : runs) {
+            builder.append(run.text());
         }
-        boolean[] replaced = {false};
-        return copyWithUpdatedTimestampHover(node, newHover, replaced);
+        return builder.toString();
     }
 
-    private static boolean containsOwnTimestamp(Component node) {
+    private static Component replaceLeadingOwnTimestampHover(Component node, HoverEvent newHover) {
+        LeadingScanState probe = new LeadingScanState();
+        if (!hasLeadingOwnTimestamp(node, probe)) {
+            return node;
+        }
+        LeadingScanState state = new LeadingScanState();
+        return copyWithUpdatedTimestampHover(node, newHover, state);
+    }
+
+    private static boolean hasLeadingOwnTimestamp(Component node, LeadingScanState state) {
+        if (state.sawBodyText) {
+            return false;
+        }
         if (BeautifiedChatEvent.isOwnTimestampComponent(node)) {
             return true;
         }
+        node.getContents().visit(text -> {
+            if (!text.isBlank()) {
+                state.sawBodyText = true;
+            }
+            return Optional.empty();
+        });
+        if (state.sawBodyText) {
+            return false;
+        }
         for (Component sibling : node.getSiblings()) {
-            if (containsOwnTimestamp(sibling)) {
+            if (hasLeadingOwnTimestamp(sibling, state)) {
                 return true;
+            }
+            if (state.sawBodyText) {
+                return false;
             }
         }
         return false;
     }
 
     private static Component copyWithUpdatedTimestampHover(
-            Component node, HoverEvent newHover, boolean[] replaced) {
-        if (!replaced[0] && BeautifiedChatEvent.isOwnTimestampComponent(node)) {
-            replaced[0] = true;
+            Component node, HoverEvent newHover, LeadingScanState state) {
+        if (!state.skippedOwnTimestamp && !state.sawBodyText && BeautifiedChatEvent.isOwnTimestampComponent(node)) {
+            state.skippedOwnTimestamp = true;
             return node.plainCopy().setStyle(node.getStyle().withHoverEvent(newHover));
         }
+        node.getContents().visit(text -> {
+            if (!text.isBlank()) {
+                state.sawBodyText = true;
+            }
+            return Optional.empty();
+        });
         if (node.getSiblings().isEmpty()) {
             return node;
         }
         MutableComponent copy = node.plainCopy().setStyle(node.getStyle());
         for (Component sibling : node.getSiblings()) {
-            copy.append(replaced[0] ? sibling : copyWithUpdatedTimestampHover(sibling, newHover, replaced));
+            copy.append(
+                    state.skippedOwnTimestamp || state.sawBodyText
+                            ? sibling
+                            : copyWithUpdatedTimestampHover(sibling, newHover, state));
         }
         return copy;
     }
 
-    private static MutableComponent parseLegacyStyledComponent(String line) {
-        MutableComponent text = Component.empty();
-        StringBuilder run = new StringBuilder(line.length());
-        Style[] activeStyle = {null};
-        StringDecomposer.iterateFormatted(line, Style.EMPTY, (index, style, codePoint) -> {
-            if (activeStyle[0] != null && !activeStyle[0].equals(style)) {
-                text.append(Component.literal(run.toString()).setStyle(activeStyle[0]));
-                run.setLength(0);
-            }
-            activeStyle[0] = style;
-            run.appendCodePoint(codePoint);
-            return true;
-        });
-        if (!run.isEmpty() && activeStyle[0] != null) {
-            text.append(Component.literal(run.toString()).setStyle(activeStyle[0]));
-        }
-        return text;
+    private static final class LeadingScanState {
+        boolean skippedOwnTimestamp;
+        boolean sawBodyText;
     }
 
     public record StyledRun(String text, Style style) {
