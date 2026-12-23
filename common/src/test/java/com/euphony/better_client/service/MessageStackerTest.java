@@ -193,7 +193,7 @@ class MessageStackerTest {
     }
 
     @Test
-    void tracksFoldedSignaturesForServerDeletionsAndPrunesEvictedMessages() {
+    void tracksStackedSignaturesForServerDeletionsAndPrunesEvictedMessages() {
         MessageStacker<Msg, String> stacker = new MessageStacker<>();
         List<Msg> newestFirst = new ArrayList<>();
 
@@ -211,7 +211,7 @@ class MessageStackerTest {
         newestFirst.remove(m2);
         newestFirst.addFirst(m3);
 
-        // Deleting an earlier folded signature decrements count and keeps sig-3 as latest
+        // Deleting an earlier stacked signature decrements count and keeps sig-3 as latest
         assertTrue(stacker.containsSignature(m3, "sig-1"));
         MessageStacker.DeletionResult<String> del1 = stacker.handleSignatureDeletion(m3, "sig-1");
         assertNotNull(del1);

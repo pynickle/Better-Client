@@ -153,7 +153,7 @@ class ChatMessageFingerprintTest {
         String originalBefore = original.getString();
         HoverEvent originalHoverBefore = originalTimestamp.getStyle().getHoverEvent();
 
-        Component rangeTooltip = Component.literal("Repeated 3 times\nFirst: 15:30:01\nLatest: 15:30:12");
+        Component rangeTooltip = Component.literal("15:30:01 - 15:30:12\n3 times (2026/12/23)");
         Component display = ChatMessageFingerprint.synthesizeDisplay(original, "\u00A77(x3)", rangeTooltip);
 
         // Original component was not mutated
@@ -178,5 +178,22 @@ class ChatMessageFingerprintTest {
         assertFalse(badge.getSiblings().get(0).getStyle().isStrikethrough());
         assertEquals(new HoverEvent.ShowText(rangeTooltip), badge.getStyle().getHoverEvent());
         assertNull(badge.getStyle().getClickEvent());
+    }
+
+    @Test
+    void midMessageTimestampIsNotStrippedAndFormatOnlyCounterDoesNotAddTrailingSpace() {
+        ZonedDateTime t1 = ZonedDateTime.of(2026, 12, 23, 15, 30, 1, 0, ZoneOffset.UTC);
+        ZonedDateTime t2 = ZonedDateTime.of(2026, 12, 23, 15, 30, 12, 0, ZoneOffset.UTC);
+
+        Component mid1 = Component.literal("log: ").append(BeautifiedChatEvent.createTimestampComponent(t1, 0xAAAAAA));
+        Component mid2 = Component.literal("log: ").append(BeautifiedChatEvent.createTimestampComponent(t2, 0xAAAAAA));
+        assertNotEquals(
+                ChatMessageFingerprint.analyze(mid1, GuiMessageSource.SYSTEM_SERVER, null).fingerprint(),
+                ChatMessageFingerprint.analyze(mid2, GuiMessageSource.SYSTEM_SERVER, null).fingerprint());
+
+        Component body = Component.literal("hi");
+        assertEquals(
+                "hi",
+                ChatMessageFingerprint.synthesizeDisplay(body, "\u00A77", Component.literal("2 times")).getString());
     }
 }

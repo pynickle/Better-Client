@@ -182,7 +182,7 @@ public final class HistoryBoundaryRenderer {
     }
 
     /** Coalesces consecutive code points sharing the same style to avoid one Component per character. */
-    static Component legacyLine(String line) {
+    static MutableComponent legacyLine(String line) {
         if (line == null || line.isEmpty()) {
             return Component.empty();
         }

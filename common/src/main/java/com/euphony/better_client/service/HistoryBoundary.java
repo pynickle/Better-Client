@@ -81,6 +81,25 @@ public final class HistoryBoundary<T> {
         return containsReference(spanNewestFirst, message);
     }
 
+    public HistoryBoundary<T> replaceHandle(T oldMessage, T newMessage) {
+        if (spanNewestFirst.isEmpty() || oldMessage == null || newMessage == null || oldMessage == newMessage) {
+            return this;
+        }
+        int index = -1;
+        for (int i = 0; i < spanNewestFirst.size(); i++) {
+            if (spanNewestFirst.get(i) == oldMessage) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) {
+            return this;
+        }
+        List<T> updated = new ArrayList<>(spanNewestFirst);
+        updated.set(index, newMessage);
+        return new HistoryBoundary<>(List.copyOf(updated), disconnectTime);
+    }
+
     public HistoryBoundary<T> retainPresent(Iterable<T> present) {
         if (spanNewestFirst.isEmpty()) {
             return this;

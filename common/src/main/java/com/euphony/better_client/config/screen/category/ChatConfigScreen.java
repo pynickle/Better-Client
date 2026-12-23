@@ -176,6 +176,7 @@ public class ChatConfigScreen {
                                 .build())
                         .build())
                 .save(() -> {
+                    config.normalize();
                     Config.save();
                     ChatMessageStackManager.refreshVisibleChat();
                 })
