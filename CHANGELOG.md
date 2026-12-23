@@ -1,3 +1,13 @@
+## [1.13.0](https://github.com/pynickle/Better-Client/compare/v1.12.2...v1.13.0) (2026-12-23)
+
+### ✨ Features
+
+* **chat:** add non-destructive message stacking ([729dd97](https://github.com/pynickle/Better-Client/commit/729dd9759e4cf77f94b84a67a749c37131b1268c))
+
+### 🐛 Bug Fixes
+
+* **chat:** address code review findings on message stacking ([5896918](https://github.com/pynickle/Better-Client/commit/589691855ee74ea12260f2218b0ca1d48388aa5e))
+
 ## [1.12.2](https://github.com/pynickle/Better-Client/compare/v1.12.1...v1.12.2) (2026-12-14)
 
 ### 🐛 Bug Fixes
