@@ -1,3 +1,12 @@
+## [9.8.1](https://github.com/pynickle/Better-Client/compare/v9.8.0...v9.8.1) (2026-12-24)
+
+### ⚡ Performance Improvements
+
+* **chat:** bulk-clear stacked wrapped lines with early exit ([5e0a70b](https://github.com/pynickle/Better-Client/commit/5e0a70b51eecaf877c48d9d9f9fc99ca4cd97505)), closes [#29](https://github.com/pynickle/Better-Client/issues/29)
+* **potion-bar:** cache visible entries and avoid per-frame allocations ([c37bda1](https://github.com/pynickle/Better-Client/commit/c37bda190da5ab328342558ef5935f04956e8cef)), closes [#25](https://github.com/pynickle/Better-Client/issues/25)
+* **trading-hud:** cache trading HUD layout and avoid duplicate caption measurement ([d9aedae](https://github.com/pynickle/Better-Client/commit/d9aedaed4c599498c23e5e70f7dfcd8f031e13c1)), closes [#24](https://github.com/pynickle/Better-Client/issues/24)
+* **world:** stream world play-time extraction from statistics JSON ([474b56e](https://github.com/pynickle/Better-Client/commit/474b56e0797eb398e93e7dde5c553e4997aa1d99)), closes [#27](https://github.com/pynickle/Better-Client/issues/27)
+
 ## [9.8.0](https://github.com/pynickle/Better-Client/compare/v9.7.0...v9.8.0) (2026-12-23)
 
 ### ✨ Features
