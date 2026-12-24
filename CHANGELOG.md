@@ -1,3 +1,13 @@
+## [1.13.1](https://github.com/pynickle/Better-Client/compare/v1.13.0...v1.13.1) (2026-12-24)
+
+### ⚡ Performance Improvements
+
+* **chat:** bulk-clear stacked wrapped lines with early exit ([10f908d](https://github.com/pynickle/Better-Client/commit/10f908dcb00554319131ff07bc6066195ce20d70)), closes [#29](https://github.com/pynickle/Better-Client/issues/29)
+* **items:** read axolotl bucket variant without copying entity NBT ([4b11e49](https://github.com/pynickle/Better-Client/commit/4b11e49803d4aa4b124ee692704621d9a2f1df45)), closes [#32](https://github.com/pynickle/Better-Client/issues/32)
+* **potion-bar:** cache visible entries and avoid per-frame allocations ([ce21eb1](https://github.com/pynickle/Better-Client/commit/ce21eb13d99c74fcf618ae4d5e73c6158aecfeea)), closes [#25](https://github.com/pynickle/Better-Client/issues/25)
+* **trading-hud:** cache trading HUD layout and avoid duplicate caption measurement ([740433d](https://github.com/pynickle/Better-Client/commit/740433d3d015634fd69b579356cc8d1489538b3f)), closes [#24](https://github.com/pynickle/Better-Client/issues/24)
+* **world:** stream world play-time extraction from statistics JSON ([a5075ff](https://github.com/pynickle/Better-Client/commit/a5075ff40149508bdb672dba70835b86a7dd8da2)), closes [#27](https://github.com/pynickle/Better-Client/issues/27)
+
 ## [1.13.0](https://github.com/pynickle/Better-Client/compare/v1.12.2...v1.13.0) (2026-12-23)
 
 ### ✨ Features
