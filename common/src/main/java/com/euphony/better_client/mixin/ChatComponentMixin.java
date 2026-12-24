@@ -217,35 +217,8 @@ public abstract class ChatComponentMixin {
 
     @Unique
     private int better_client$removeTrimmedLinesByMessageIndex(int targetMessageIndex, int oldScrollPos) {
-        if (targetMessageIndex < 0) {
-            return 0;
-        }
-        int seenEntries = -1;
-        int startIndex = -1;
-        for (int i = 0; i < this.trimmedMessages.size(); i++) {
-            GuiMessage.Line line = this.trimmedMessages.get(i);
-            if (line != null && line.endOfEntry()) {
-                seenEntries++;
-                if (seenEntries == targetMessageIndex) {
-                    startIndex = i;
-                    break;
-                }
-            }
-        }
-        if (startIndex < 0) {
-            return 0;
-        }
-
-        int removedBelowViewport = 0;
-        int originalIndex = startIndex;
-        do {
-            if (originalIndex < oldScrollPos) {
-                removedBelowViewport++;
-            }
-            this.trimmedMessages.remove(startIndex);
-            originalIndex++;
-        } while (startIndex < this.trimmedMessages.size() && !this.trimmedMessages.get(startIndex).endOfEntry());
-        return removedBelowViewport;
+        return MessageStacker.removeEntryLinesByIndex(
+                this.trimmedMessages, targetMessageIndex, GuiMessage.Line::endOfEntry, oldScrollPos);
     }
 
     @Unique
