@@ -298,6 +298,87 @@ public final class MessageStacker<M, S> {
         return Math.clamp(target, 0, maxScroll);
     }
 
+    /**
+     * Removes the first contiguous block of wrapped lines matching {@code belongsToTarget},
+     * stopping as soon as the block ends, and returns how many removed lines were below
+     * {@code oldScrollPos}.
+     */
+    public static <L> int removeContiguousLines(
+            List<L> lines, Predicate<? super L> belongsToTarget, int oldScrollPos) {
+        if (lines == null || lines.isEmpty() || belongsToTarget == null) {
+            return 0;
+        }
+        int size = lines.size();
+        int start = -1;
+        for (int i = 0; i < size; i++) {
+            L line = lines.get(i);
+            if (line != null && belongsToTarget.test(line)) {
+                start = i;
+                break;
+            }
+        }
+        if (start < 0) {
+            return 0;
+        }
+        int end = start + 1;
+        while (end < size) {
+            L line = lines.get(end);
+            if (line == null || !belongsToTarget.test(line)) {
+                break;
+            }
+            end++;
+        }
+        return removeLineRange(lines, start, end, oldScrollPos);
+    }
+
+    /**
+     * Removes the wrapped lines belonging to the {@code targetEntryIndex}-th newest message entry
+     * (where each entry's newest-first leading line satisfies {@code isEntryStart}), clearing the
+     * contiguous block in a single list operation, and returns how many removed lines were below
+     * {@code oldScrollPos}.
+     */
+    public static <L> int removeEntryLinesByIndex(
+            List<L> lines, int targetEntryIndex, Predicate<? super L> isEntryStart, int oldScrollPos) {
+        if (lines == null || lines.isEmpty() || targetEntryIndex < 0 || isEntryStart == null) {
+            return 0;
+        }
+        int size = lines.size();
+        int seenEntries = -1;
+        int start = -1;
+        for (int i = 0; i < size; i++) {
+            L line = lines.get(i);
+            if (line != null && isEntryStart.test(line)) {
+                seenEntries++;
+                if (seenEntries == targetEntryIndex) {
+                    start = i;
+                    break;
+                }
+            }
+        }
+        if (start < 0) {
+            return 0;
+        }
+        int end = start + 1;
+        while (end < size) {
+            L line = lines.get(end);
+            if (line != null && isEntryStart.test(line)) {
+                break;
+            }
+            end++;
+        }
+        return removeLineRange(lines, start, end, oldScrollPos);
+    }
+
+    private static int removeLineRange(List<?> lines, int start, int end, int oldScrollPos) {
+        int removedBelowViewport = Math.max(0, Math.min(end, oldScrollPos) - start);
+        if (end - start == 1) {
+            lines.remove(start);
+        } else {
+            lines.subList(start, end).clear();
+        }
+        return removedBelowViewport;
+    }
+
     private static boolean isOutsideTimeWindow(Instant lastSeen, Instant now, int maxTimeWindowSeconds) {
         if (maxTimeWindowSeconds <= 0 || lastSeen == null || now == null) {
             return false;
