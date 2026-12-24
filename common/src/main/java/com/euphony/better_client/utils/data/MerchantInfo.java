@@ -23,6 +23,8 @@ public class MerchantInfo {
     @NotNull
     private List<String> offerEnchantmentTexts = List.of();
 
+    private long offersRevision;
+
     private MerchantInfo() {
     }
 
@@ -40,13 +42,22 @@ public class MerchantInfo {
         return this.offerEnchantmentTexts;
     }
 
+    public long getOffersRevision() {
+        return this.offersRevision;
+    }
+
     public void setOffers(@NotNull MerchantOffers offers) {
         this.offers = offers;
         this.offerEnchantmentTexts = buildOfferEnchantmentTexts(offers);
+        this.offersRevision++;
     }
 
     public Optional<Integer> getLastEntityId() {
         return Optional.ofNullable(this.lastEntityId);
+    }
+
+    public boolean hasLastEntity() {
+        return this.lastEntityId != null;
     }
 
     public void setLastEntityId(@Nullable Integer entityId) {
@@ -61,6 +72,7 @@ public class MerchantInfo {
         this.lastEntityId = null;
         this.offers = new MerchantOffers();
         this.offerEnchantmentTexts = List.of();
+        this.offersRevision++;
     }
 
     private static List<String> buildOfferEnchantmentTexts(MerchantOffers offers) {
