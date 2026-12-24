@@ -1,13 +1,14 @@
 package com.euphony.better_client.client.renderer;
 
 import com.euphony.better_client.config.option.PotionBarPos;
-import com.euphony.better_client.service.AmbientEffectVisibility;
+import com.euphony.better_client.service.PotionBarCache;
+import com.euphony.better_client.service.PotionBarCache.EffectAdapter;
+import com.euphony.better_client.service.PotionBarCache.VisibleEntry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
@@ -16,7 +17,9 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static com.euphony.better_client.BetterClient.config;
 
@@ -43,10 +46,59 @@ public class PotionBarRenderer {
     private static final int FALLBACK_HARMFUL_COLOR = 0xFFE35B64;
     private static final int AMBIENT_COLOR = 0xFF7DB9FF;
 
-    private static final Map<EffectKey, Integer> better_client$maxDurations = new HashMap<>();
     private static final Map<Holder<MobEffect>, Integer> VANILLA_EFFECT_COLORS = new HashMap<>();
-    private static ClientLevel better_client$lastLevel;
-    private static UUID better_client$lastPlayerId;
+    private static final PotionBarCache<Holder<MobEffect>, MobEffectInstance, Identifier, Identifier> CACHE =
+            new PotionBarCache<>(new EffectAdapter<>() {
+                @Override
+                public boolean showIcon(MobEffectInstance effect) {
+                    return effect.showIcon();
+                }
+
+                @Override
+                public boolean isAmbient(MobEffectInstance effect) {
+                    return effect.isAmbient();
+                }
+
+                @Override
+                public boolean isInfiniteDuration(MobEffectInstance effect) {
+                    return effect.isInfiniteDuration();
+                }
+
+                @Override
+                public int duration(MobEffectInstance effect) {
+                    return effect.getDuration();
+                }
+
+                @Override
+                public int amplifier(MobEffectInstance effect) {
+                    return effect.getAmplifier();
+                }
+
+                @Override
+                public Identifier id(Holder<MobEffect> key, MobEffectInstance effect) {
+                    return better_client$getEffectId(effect);
+                }
+
+                @Override
+                public String namespace(Identifier id) {
+                    return id.getNamespace();
+                }
+
+                @Override
+                public String path(Identifier id) {
+                    return id.getPath();
+                }
+
+                @Override
+                public Identifier sprite(Holder<MobEffect> key, MobEffectInstance effect) {
+                    return Hud.getMobEffectSprite(effect.getEffect());
+                }
+
+                @Override
+                public int barColor(Holder<MobEffect> key, MobEffectInstance effect) {
+                    return better_client$getBarColor(effect);
+                }
+            });
 
     static {
         VANILLA_EFFECT_COLORS.put(MobEffects.ABSORPTION, 0xFFE8C653);
@@ -101,43 +153,25 @@ public class PotionBarRenderer {
         if (player == null || minecraft.gui.hud.isHidden()) return;
         if (minecraft.gui.screen() != null && minecraft.gui.screen().showsActiveEffects()) return;
 
-        better_client$resetStateWhenContextChanges(minecraft, player);
-
-        Collection<MobEffectInstance> activeEffects = player.getActiveEffects();
-        if (activeEffects.isEmpty()) {
-            better_client$maxDurations.clear();
+        boolean hideAmbientHud = config.isHideAmbientEffectsEnabled() && config.hideAmbientEffectHud;
+        List<VisibleEntry<Holder<MobEffect>, MobEffectInstance, Identifier, Identifier>> visibleEffects =
+                CACHE.getVisibleEntries(
+                        minecraft.level,
+                        player,
+                        player.getUUID(),
+                        player.getActiveEffectsMap(),
+                        hideAmbientHud,
+                        config.potionBarMaxEffects);
+        if (visibleEffects.isEmpty()) {
             return;
-        }
-
-        List<EffectEntry> visibleEffects = new ArrayList<>(activeEffects.size());
-        Set<EffectKey> currentKeys = HashSet.newHashSet(activeEffects.size());
-        for (MobEffectInstance effect : activeEffects) {
-            if (!effect.showIcon() || AmbientEffectVisibility.shouldHideHudIcon(effect)) continue;
-            Identifier id = better_client$getEffectId(effect);
-            EffectKey key = new EffectKey(id, effect.getAmplifier());
-            currentKeys.add(key);
-            if (!effect.isInfiniteDuration()) {
-                better_client$maxDurations.merge(key, effect.getDuration(), Math::max);
-            }
-            visibleEffects.add(new EffectEntry(effect, key, id.toString()));
-        }
-        better_client$maxDurations.keySet().retainAll(currentKeys);
-
-        if (visibleEffects.isEmpty() || visibleEffects.size() > Math.max(0, config.potionBarMaxEffects)) {
-            return;
-        }
-
-        if (visibleEffects.size() > 1) {
-            visibleEffects.sort(Comparator.comparing(EffectEntry::sortId)
-                    .thenComparingInt(entry -> entry.effect().getAmplifier()));
         }
 
         int hudHeight = visibleEffects.size() * ROW_HEIGHT + (visibleEffects.size() - 1) * ROW_GAP;
         int x = better_client$getX(minecraft, ROW_WIDTH);
         int y = better_client$getY(minecraft, hudHeight);
 
-        for (EffectEntry entry : visibleEffects) {
-            better_client$drawRow(graphics, entry.effect(), entry.key(), x, y);
+        for (int i = 0; i < visibleEffects.size(); i++) {
+            better_client$drawRow(graphics, visibleEffects.get(i), x, y);
             y += ROW_HEIGHT + ROW_GAP;
         }
     }
@@ -147,18 +181,7 @@ public class PotionBarRenderer {
     }
 
     public static void reset() {
-        better_client$maxDurations.clear();
-        better_client$lastLevel = null;
-        better_client$lastPlayerId = null;
-    }
-
-    private static void better_client$resetStateWhenContextChanges(Minecraft minecraft, LocalPlayer player) {
-        UUID playerId = player.getUUID();
-        if (minecraft.level != better_client$lastLevel || !playerId.equals(better_client$lastPlayerId)) {
-            better_client$maxDurations.clear();
-            better_client$lastLevel = minecraft.level;
-            better_client$lastPlayerId = playerId;
-        }
+        CACHE.reset();
     }
 
     private static int better_client$getX(Minecraft minecraft, int hudWidth) {
@@ -189,25 +212,28 @@ public class PotionBarRenderer {
     }
 
     private static void better_client$drawRow(
-            GuiGraphicsExtractor graphics, MobEffectInstance effect, EffectKey key, int x, int y) {
+            GuiGraphicsExtractor graphics,
+            VisibleEntry<Holder<MobEffect>, MobEffectInstance, Identifier, Identifier> entry,
+            int x,
+            int y) {
         graphics.fill(x, y, x + ROW_WIDTH, y + ROW_HEIGHT, BACKGROUND_COLOR);
         graphics.outline(x, y, ROW_WIDTH, ROW_HEIGHT, BORDER_COLOR);
         graphics.blitSprite(
                 GuiPipeline.TEXTURED,
-                Hud.getMobEffectSprite(effect.getEffect()),
+                entry.sprite(),
                 x + 3,
                 y + 3,
                 ICON_SIZE,
                 ICON_SIZE);
 
-        better_client$drawAmplifierBadge(graphics, effect.getAmplifier(), x + 16, y);
+        better_client$drawAmplifierBadge(graphics, entry.amplifier(), x + 16, y);
 
         int barX = x + 29;
         int barY = y + 6;
         graphics.fill(barX, barY, barX + BAR_WIDTH, barY + BAR_HEIGHT, BAR_BACKGROUND_COLOR);
-        int fillWidth = Math.round(BAR_WIDTH * better_client$getProgress(effect, key));
+        int fillWidth = Math.round(BAR_WIDTH * entry.progress(entry.effect().getDuration()));
         if (fillWidth > 0) {
-            graphics.fill(barX, barY, barX + fillWidth, barY + BAR_HEIGHT, better_client$getBarColor(effect));
+            graphics.fill(barX, barY, barX + fillWidth, barY + BAR_HEIGHT, entry.barColor());
         }
         graphics.outline(barX, barY, BAR_WIDTH, BAR_HEIGHT, 0x99FFFFFF);
     }
@@ -243,15 +269,6 @@ public class PotionBarRenderer {
         graphics.pose().popMatrix();
     }
 
-    private static float better_client$getProgress(MobEffectInstance effect, EffectKey key) {
-        if (effect.isInfiniteDuration()) return 1.0F;
-
-        int maxDuration = better_client$maxDurations.getOrDefault(key, effect.getDuration());
-        if (maxDuration <= 0) return 0.0F;
-
-        return Math.clamp((float) effect.getDuration() / maxDuration, 0.0F, 1.0F);
-    }
-
     private static int better_client$getBarColor(MobEffectInstance effect) {
         if (effect.isAmbient() || effect.isInfiniteDuration()) return AMBIENT_COLOR;
 
@@ -266,11 +283,5 @@ public class PotionBarRenderer {
                 .unwrapKey()
                 .map(ResourceKey::identifier)
                 .orElseGet(() -> Hud.getMobEffectSprite(effect.getEffect()));
-    }
-
-    private record EffectKey(Identifier id, int amplifier) {
-    }
-
-    private record EffectEntry(MobEffectInstance effect, EffectKey key, String sortId) {
     }
 }
