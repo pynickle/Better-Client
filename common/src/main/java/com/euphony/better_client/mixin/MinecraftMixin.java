@@ -1,6 +1,7 @@
 package com.euphony.better_client.mixin;
 
 import com.euphony.better_client.client.events.BiomeTitleEvent;
+import com.euphony.better_client.client.events.BundlePanelEvent;
 import com.euphony.better_client.client.events.ClickThroughEvent;
 import com.euphony.better_client.client.events.TradingHudEvent;
 import com.euphony.better_client.client.renderer.PotionBarRenderer;
@@ -88,6 +89,7 @@ public abstract class MinecraftMixin {
         TimerHandler.clearAll();
         TradingHudEvent.reset();
         PotionBarRenderer.reset();
+        BundlePanelEvent.clearHeldInput();
     }
 
     @Inject(method = "startUseItem", at = @At("HEAD"))

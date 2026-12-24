@@ -1,8 +1,10 @@
 package com.euphony.better_client.screen;
 
+import com.euphony.better_client.client.events.BundlePanelEvent;
 import com.euphony.better_client.config.Config;
 import com.euphony.better_client.mixin.accessor.BundlePanelContainerScreenAccessor;
 import com.euphony.better_client.mixin.accessor.BundlePanelRecipeBookAccessor;
+import com.euphony.better_client.service.BundlePanelEffectsCache;
 import com.euphony.better_client.service.BundlePanelSession;
 import com.euphony.better_client.service.MinecraftBundlePanelMenu;
 import com.euphony.better_client.utils.mc.KeyUtils;
@@ -22,19 +24,17 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
 
-import org.lwjgl.sdl.SDLKeyboard;
-import org.lwjgl.sdl.SDLMouse;
-
-import java.nio.ByteBuffer;
-import java.nio.FloatBuffer;
 import java.util.List;
 import java.util.Locale;
 
@@ -78,8 +78,48 @@ public final class BundlePanelScreen {
     private final InventoryScreen screen;
     private final BundlePanelSession session;
     private final EditBox search;
+    private final BundlePanelEffectsCache<Holder<MobEffect>, MobEffectInstance> effectsCache =
+            new BundlePanelEffectsCache<>(new BundlePanelEffectsCache.EffectAdapter<>() {
+                @Override
+                public int amplifier(MobEffectInstance effect) {
+                    return effect.getAmplifier();
+                }
+
+                @Override
+                public int duration(MobEffectInstance effect) {
+                    return effect.getDuration();
+                }
+
+                @Override
+                public boolean isInfiniteDuration(MobEffectInstance effect) {
+                    return effect.isInfiniteDuration();
+                }
+
+                @Override
+                public int measureNameWidth(MobEffectInstance effect) {
+                    Component name = effect.getEffect().value().getDisplayName();
+                    if (effect.getAmplifier() >= 1 && effect.getAmplifier() <= 9) {
+                        name = name.copy().append(" ").append(Component.translatable("enchantment.level." + (effect.getAmplifier() + 1)));
+                    }
+                    return minecraft.font.width(name);
+                }
+
+                @Override
+                public int measureDurationWidth(MobEffectInstance effect, float tickrate) {
+                    return minecraft.font.width(MobEffectUtil.formatDuration(effect, 1, tickrate));
+                }
+            });
     private List<Cell> rows = List.of();
     private Layout layout;
+    private boolean hasUpdatedLayout;
+    private boolean shiftedLeftPos;
+    private int cachedLayoutScreenWidth = -1;
+    private int cachedLayoutScreenHeight = -1;
+    private int cachedLayoutLeft = Integer.MIN_VALUE;
+    private int cachedLayoutTop = Integer.MIN_VALUE;
+    private int cachedLayoutImageWidth = -1;
+    private boolean cachedLayoutBookVisible;
+    private int cachedLayoutEffectsWidth = -1;
     private boolean replacement;
     private boolean shieldRelease;
     private boolean draggingScrollbar;
@@ -102,18 +142,32 @@ public final class BundlePanelScreen {
         search.setHint(text("search").copy().withColor(0xFFB8B8B8));
         search.setMaxLength(128);
         search.setResponder(value -> { session.search(value); rows = List.of(); offset = 0; });
+        search.setVisible(false);
         shown = session.state();
     }
 
     public EditBox searchField() { return search; }
-    public void tick() { session.inputHeld(anyInputHeld()); session.tick(); }
-    public void close() { focusSearch(false); draggingScrollbar = false; busySince = 0; session.cancel(); }
+    public void tick() {
+        BundlePanelEvent.reconcileHeldInput(minecraft.isWindowActive());
+        session.inputHeld(anyInputHeld());
+        session.tick();
+    }
+    public void close() {
+        focusSearch(false);
+        draggingScrollbar = false;
+        busySince = 0;
+        hasUpdatedLayout = false;
+        shiftedLeftPos = false;
+        effectsCache.reset();
+        session.cancel();
+    }
 
     private boolean anyInputHeld() {
-        if (SDLMouse.SDL_GetMouseState((FloatBuffer) null, (FloatBuffer) null) != 0) return true;
-        ByteBuffer keys = SDLKeyboard.SDL_GetKeyboardState();
-        if (keys != null) for (int key = 0; key < keys.limit(); key++) if (keys.get(key) != 0) return true;
-        return false;
+        if (!minecraft.isWindowActive()) {
+            BundlePanelEvent.clearHeldInput();
+            return false;
+        }
+        return draggingScrollbar || BundlePanelEvent.isAnyInputHeld(true);
     }
 
     private void focusSearch(boolean focused) {
@@ -134,53 +188,120 @@ public final class BundlePanelScreen {
 
     private int effectsWidth(int left) {
         if (minecraft.player == null || minecraft.level == null) return 0;
-        int available = screen.width - left - geometry().better_client$imageWidth() - 2;
-        if (available < 32) return 0;
-        int maxWidth = available >= 120 ? available - 7 : 32;
-        int result = 0;
-        for (var effect : minecraft.player.getActiveEffects()) {
-            Component name = effect.getEffect().value().getDisplayName();
-            if (effect.getAmplifier() >= 1 && effect.getAmplifier() <= 9)
-                name = name.copy().append(" ").append(Component.translatable("enchantment.level." + (effect.getAmplifier() + 1)));
-            Component duration = MobEffectUtil.formatDuration(effect, 1, minecraft.level.tickRateManager().tickrate());
-            result = Math.max(result, Math.min(maxWidth, 39 + Math.max(minecraft.font.width(name), minecraft.font.width(duration))) + 7);
+        return effectsCache.effectsWidth(
+                minecraft.level,
+                minecraft.player,
+                minecraft.level.getGameTime(),
+                minecraft.font,
+                Language.getInstance(),
+                minecraft.level.tickRateManager().tickrate(),
+                minecraft.player.getActiveEffectsMap(),
+                screen.width,
+                left,
+                geometry().better_client$imageWidth());
+    }
+
+    private boolean hasVisibleEffects(int left, int imageWidth) {
+        if (minecraft.player == null || minecraft.level == null) return false;
+        return BundlePanelEffectsCache.hasVisibleEffects(
+                screen.width, left, imageWidth, minecraft.player.getActiveEffectsMap());
+    }
+
+    private int baseInventoryLeft(boolean bookVisible, int imageWidth) {
+        return bookVisible && !book().isWidthTooNarrow()
+                ? 177 + (screen.width - imageWidth - 200) / 2
+                : (screen.width - imageWidth) / 2;
+    }
+
+    private void moveInventoryLeft(int oldLeft, int newLeft) {
+        geometry().better_client$leftPos(newLeft);
+        for (var child : screen.children()) {
+            if (child instanceof SlotGroup group) {
+                group.updateX(newLeft);
+            } else if (child instanceof ImageButton button && button.getX() == oldLeft + 104 && button.getY() == screen.height / 2 - 22) {
+                button.setX(newLeft + 104);
+            }
         }
-        return result;
     }
 
     private void updateLayout() {
         session.inputHeld(anyInputHeld());
         shown = session.state();
-        int base = book().isVisible() && !book().isWidthTooNarrow()
-                ? 177 + (screen.width - geometry().better_client$imageWidth() - 200) / 2
-                : (screen.width - geometry().better_client$imageWidth()) / 2;
-        int baseEffects = effectsWidth(base);
-        int left = session.inventoryLeft(new LayoutInput(screen.width, screen.height, base, geometry().better_client$topPos(),
-                geometry().better_client$imageWidth(), book().isVisible(), baseEffects), available() && shown.expanded());
+        if (!available()) {
+            if (shiftedLeftPos) {
+                int imageWidth = geometry().better_client$imageWidth();
+                int base = baseInventoryLeft(book().isVisible(), imageWidth);
+                int old = geometry().better_client$leftPos();
+                if (old != base) {
+                    moveInventoryLeft(old, base);
+                }
+                shiftedLeftPos = false;
+            }
+            if (replacement || draggingScrollbar || layout != null || search.isVisible() || search.isFocused()) {
+                replacement = false;
+                draggingScrollbar = false;
+                layout = null;
+                search.setVisible(false);
+                focusSearch(false);
+            }
+            hasUpdatedLayout = true;
+            return;
+        }
+
+        boolean bookVisible = book().isVisible();
+        int imageWidth = geometry().better_client$imageWidth();
+        int topPos = geometry().better_client$topPos();
+        int base = baseInventoryLeft(bookVisible, imageWidth);
+        int left;
+        if (!shown.expanded() || bookVisible) {
+            left = base;
+        } else {
+            boolean hasBaseEffects = hasVisibleEffects(base, imageWidth);
+            left = session.inventoryLeft(screen.width, base, imageWidth, false, hasBaseEffects, true);
+        }
         int old = geometry().better_client$leftPos();
         if (old != left) {
-            geometry().better_client$leftPos(left);
-            for (var child : screen.children()) {
-                if (child instanceof SlotGroup group) {
-                    group.updateX(left);
-                } else if (child instanceof ImageButton button && button.getX() == old + 104 && button.getY() == screen.height / 2 - 22) {
-                    button.setX(left + 104);
-                }
-            }
+            moveInventoryLeft(old, left);
         }
-        int leftEffects = left == base ? baseEffects : effectsWidth(left);
-        layout = session.layout(new LayoutInput(screen.width, screen.height, left, geometry().better_client$topPos(),
-                geometry().better_client$imageWidth(), book().isVisible(), leftEffects));
-        if (layout.placement() != Placement.SWITCH || book().isVisible()) replacement = false;
-        int availableForGrid = Math.max(ROW_HEIGHT, layout.width() - PADDING * 2 - SCROLLBAR_GAP - SCROLLBAR_WIDTH);
-        int nextColumns = Math.max(1, availableForGrid / ROW_HEIGHT);
-        if (columns != nextColumns) { columns = nextColumns; rows = List.of(); offset = 0; }
-        Layout searchBox = searchRect();
-        search.setX(searchBox.x() + 3);
-        search.setY(searchBox.y() + 2);
-        search.setWidth(Math.max(1, searchBox.width() - 6));
-        search.setVisible(available() && shown.expanded() && (layout.placement() != Placement.SWITCH || replacement));
-        if (!search.isVisible()) { focusSearch(false); draggingScrollbar = false; }
+        shiftedLeftPos = left != base;
+
+        int leftEffects = (!shown.expanded() || session.fitsLeft(screen.width, left, bookVisible))
+                ? 0
+                : effectsWidth(left);
+        if (layout == null
+                || cachedLayoutScreenWidth != screen.width
+                || cachedLayoutScreenHeight != screen.height
+                || cachedLayoutLeft != left
+                || cachedLayoutTop != topPos
+                || cachedLayoutImageWidth != imageWidth
+                || cachedLayoutBookVisible != bookVisible
+                || cachedLayoutEffectsWidth != leftEffects) {
+            layout = session.layout(screen.width, screen.height, left, topPos, imageWidth, bookVisible, leftEffects);
+            cachedLayoutScreenWidth = screen.width;
+            cachedLayoutScreenHeight = screen.height;
+            cachedLayoutLeft = left;
+            cachedLayoutTop = topPos;
+            cachedLayoutImageWidth = imageWidth;
+            cachedLayoutBookVisible = bookVisible;
+            cachedLayoutEffectsWidth = leftEffects;
+            int availableForGrid = Math.max(ROW_HEIGHT, layout.width() - PADDING * 2 - SCROLLBAR_GAP - SCROLLBAR_WIDTH);
+            int nextColumns = Math.max(1, availableForGrid / ROW_HEIGHT);
+            if (columns != nextColumns) { columns = nextColumns; rows = List.of(); offset = 0; }
+            Layout searchBox = searchRect();
+            search.setX(searchBox.x() + 3);
+            search.setY(searchBox.y() + 2);
+            search.setWidth(Math.max(1, searchBox.width() - 6));
+        }
+        if (!shown.expanded() || layout.placement() != Placement.SWITCH || bookVisible) replacement = false;
+        boolean searchVisible = shown.expanded() && (layout.placement() != Placement.SWITCH || replacement);
+        if (search.isVisible() != searchVisible) {
+            search.setVisible(searchVisible);
+        }
+        if (!searchVisible) {
+            if (search.isFocused() || screen.getFocused() == search) focusSearch(false);
+            draggingScrollbar = false;
+        }
+        hasUpdatedLayout = true;
     }
 
     public boolean replacesInventory() {
@@ -191,7 +312,7 @@ public final class BundlePanelScreen {
     public void render(GuiGraphicsExtractor graphics, boolean refreshLayout) {
         int mouseX = graphics.mouseX();
         int mouseY = graphics.mouseY();
-        if (refreshLayout || layout == null) {
+        if (refreshLayout || !hasUpdatedLayout || (available() && layout == null)) {
             updateLayout();
         }
         if (!available()) return;
@@ -507,7 +628,11 @@ public final class BundlePanelScreen {
         return Math.clamp(Math.round((float) trackHeight * visibleRows / rowCount), Math.min(MIN_THUMB_HEIGHT, trackHeight), trackHeight);
     }
 
-    private Layout toggleButton() { return new Layout(layout.placement(), geometry().better_client$leftPos() + geometry().better_client$imageWidth() - 23, geometry().better_client$topPos() + 5, 18, 18); }
+    private Layout toggleButton() {
+        Placement placement = layout == null ? Placement.SWITCH : layout.placement();
+        return new Layout(placement, geometry().better_client$leftPos() + geometry().better_client$imageWidth() - 23,
+                geometry().better_client$topPos() + 5, 18, 18);
+    }
     private Layout collapseButton() { return new Layout(layout.placement(), contentX() + contentWidth() - CLOSE_SIZE, layout.y() + CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE); }
     private Layout viewButton() { return new Layout(layout.placement(), contentX() + contentWidth() - CLOSE_SIZE * 2 - HEADER_BUTTON_GAP, layout.y() + CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE); }
 

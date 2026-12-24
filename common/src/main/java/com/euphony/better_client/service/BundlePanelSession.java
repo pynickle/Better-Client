@@ -126,20 +126,34 @@ public final class BundlePanelSession {
     public boolean busy() { return active || !pending.isEmpty(); }
     public Outcome outcome() { return outcome; }
     public int inventoryLeft(LayoutInput input, boolean expanded) {
-        int total = PANEL_WIDTH + PANEL_GAP + input.inventoryWidth() + (input.effectsWidth() > 0 ? 34 : 0);
-        if (!expanded || input.recipeBook() || total + 8 > input.screenWidth()) return input.inventoryLeft();
-        return (input.screenWidth() - total) / 2 + PANEL_WIDTH + PANEL_GAP;
+        return inventoryLeft(input.screenWidth(), input.inventoryLeft(), input.inventoryWidth(),
+                input.recipeBook(), input.effectsWidth() > 0, expanded);
+    }
+    public int inventoryLeft(int screenWidth, int inventoryLeft, int inventoryWidth,
+                             boolean recipeBook, boolean hasEffects, boolean expanded) {
+        int total = PANEL_WIDTH + PANEL_GAP + inventoryWidth + (hasEffects ? 34 : 0);
+        if (!expanded || recipeBook || total + 8 > screenWidth) return inventoryLeft;
+        return (screenWidth - total) / 2 + PANEL_WIDTH + PANEL_GAP;
+    }
+    public boolean fitsLeft(int screenWidth, int inventoryLeft, boolean recipeBook) {
+        int width = Math.min(PANEL_WIDTH, Math.max(1, screenWidth - 8));
+        return !recipeBook && inventoryLeft - width - PANEL_GAP >= 4;
     }
     public Layout layout(LayoutInput input) {
-        int width = Math.min(PANEL_WIDTH, Math.max(1, input.screenWidth() - 8));
-        int height = Math.min(166, Math.max(1, input.screenHeight() - 8));
-        int y = Math.clamp(input.inventoryTop(), 4, Math.max(4, input.screenHeight() - height - 4));
-        int left = input.inventoryLeft() - width - PANEL_GAP;
-        if (!input.recipeBook() && left >= 4) return new Layout(Placement.LEFT, left, y, width, height);
-        int right = input.inventoryLeft() + input.inventoryWidth() + PANEL_GAP + input.effectsWidth();
-        if (right + width <= input.screenWidth() - 4) return new Layout(Placement.RIGHT, right, y, width, height);
-        width = Math.min(input.inventoryWidth(), Math.max(1, input.screenWidth() - 8));
-        return new Layout(Placement.SWITCH, Math.clamp(input.inventoryLeft(), 0, Math.max(0, input.screenWidth() - width)), y, width, height);
+        return layout(input.screenWidth(), input.screenHeight(), input.inventoryLeft(), input.inventoryTop(),
+                input.inventoryWidth(), input.recipeBook(), input.effectsWidth());
+    }
+    public Layout layout(int screenWidth, int screenHeight, int inventoryLeft, int inventoryTop,
+                         int inventoryWidth, boolean recipeBook, int effectsWidth) {
+        int width = Math.min(PANEL_WIDTH, Math.max(1, screenWidth - 8));
+        int height = Math.min(166, Math.max(1, screenHeight - 8));
+        int y = Math.clamp(inventoryTop, 4, Math.max(4, screenHeight - height - 4));
+        int left = inventoryLeft - width - PANEL_GAP;
+        if (!recipeBook && left >= 4) return new Layout(Placement.LEFT, left, y, width, height);
+        int right = inventoryLeft + inventoryWidth + PANEL_GAP + effectsWidth;
+        if (right + width <= screenWidth - 4) return new Layout(Placement.RIGHT, right, y, width, height);
+        width = Math.min(inventoryWidth, Math.max(1, screenWidth - 8));
+        return new Layout(Placement.SWITCH, Math.clamp(inventoryLeft, 0, Math.max(0, screenWidth - width)), y, width, height);
     }
 
     public void interact(EntryId entryId, int targetBag, Gesture gesture, boolean control, boolean shift) {
