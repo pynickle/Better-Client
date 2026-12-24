@@ -15,9 +15,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import static com.euphony.better_client.BetterClient.config;
 
 public class TradingHudRenderer {
@@ -27,6 +24,13 @@ public class TradingHudRenderer {
             Identifier.withDefaultNamespace("container/villager/trade_arrow");
     private static final Identifier DISCOUNT_STRIKETHROUGH_SPRITE =
             Identifier.withDefaultNamespace("container/villager/discount_strikethrough");
+    private static final TradingHudLayout.Cache<Font> LAYOUT_CACHE = new TradingHudLayout.Cache<>(Font::width);
+    private static long cachedOffersRevision = -1L;
+
+    public static void invalidateLayoutCache() {
+        LAYOUT_CACHE.invalidate();
+        cachedOffersRevision = -1L;
+    }
 
     public static void renderHud(GuiGraphicsExtractor guiGraphics) {
         if (!config.enableTradingHud) return;
@@ -36,53 +40,54 @@ public class TradingHudRenderer {
         if (player == null || minecraft.gui.hud.isHidden()) return;
         if (!config.enableTradingHudWhileSneaking && player.isShiftKeyDown()) return;
 
-        Font font = minecraft.font;
-
         MerchantInfo merchantInfo = MerchantInfo.getInstance();
-        merchantInfo.getLastEntityId().ifPresent(lastId -> {
-            MerchantOffers merchantOffers = merchantInfo.getOffers();
-            List<String> enchantmentTexts = merchantInfo.getOfferEnchantmentTexts();
-            if (!merchantOffers.isEmpty()) {
-                int screenWidth = minecraft.getWindow().getGuiScaledWidth();
-                int screenHeight = minecraft.getWindow().getGuiScaledHeight();
-                List<String> captions = new ArrayList<>(merchantOffers.size());
-                for (int index = 0; index < merchantOffers.size(); index++) {
-                    captions.add(index < enchantmentTexts.size() ? enchantmentTexts.get(index) : "");
-                }
-                Frame frame = TradingHudLayout.layout(new TradingHudLayout.Request(
-                        screenWidth,
-                        screenHeight,
-                        config.tradingHudPos,
-                        config.tradingHudXOffset,
-                        config.tradingHudYOffset,
-                        !config.renderRealCostDirectly,
-                        captions,
-                        font::width));
+        if (!merchantInfo.hasLastEntity()) return;
 
-                for (int row = 0; row < frame.captions().size(); row++) {
-                    MerchantOffer merchantOffer = merchantOffers.get(row);
-                    ItemStack baseCost = merchantOffer.getBaseCostA();
-                    ItemStack realCost = merchantOffer.getCostA();
-                    ItemStack costB = merchantOffer.getCostB();
-                    ItemStack result = merchantOffer.getResult();
-                    int y = frame.rowY() + row * TradingHudLayout.ROW_STRIDE;
-                    extractAndDecorateCostA(guiGraphics, font, realCost, baseCost, frame.costX(), y);
-                    if (!costB.isEmpty()) {
-                        guiGraphics.fakeItem(costB, frame.secondCostX(), y);
-                        guiGraphics.itemDecorations(font, costB, frame.secondCostX(), y);
-                    }
+        MerchantOffers merchantOffers = merchantInfo.getOffers();
+        if (merchantOffers.isEmpty()) return;
 
-                    extractButtonArrows(guiGraphics, merchantOffer, frame.arrowX(), y);
-                    guiGraphics.fakeItem(result, frame.resultX(), y);
-                    guiGraphics.itemDecorations(font, result, frame.resultX(), y);
+        long offersRevision = merchantInfo.getOffersRevision();
+        if (cachedOffersRevision != offersRevision) {
+            LAYOUT_CACHE.invalidate();
+            cachedOffersRevision = offersRevision;
+        }
 
-                    PlacedCaption caption = frame.captions().get(row);
-                    if (!caption.text().isEmpty()) {
-                        guiGraphics.text(font, caption.text(), caption.x(), caption.y(), CommonColors.WHITE);
-                    }
-                }
+        Font font = minecraft.font;
+        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
+        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
+        Frame frame = LAYOUT_CACHE.layout(
+                screenWidth,
+                screenHeight,
+                config.tradingHudPos,
+                config.tradingHudXOffset,
+                config.tradingHudYOffset,
+                !config.renderRealCostDirectly,
+                merchantOffers.size(),
+                merchantInfo.getOfferEnchantmentTexts(),
+                font);
+
+        for (int row = 0; row < frame.captions().size(); row++) {
+            MerchantOffer merchantOffer = merchantOffers.get(row);
+            ItemStack baseCost = merchantOffer.getBaseCostA();
+            ItemStack realCost = merchantOffer.getCostA();
+            ItemStack costB = merchantOffer.getCostB();
+            ItemStack result = merchantOffer.getResult();
+            int y = frame.rowY() + row * TradingHudLayout.ROW_STRIDE;
+            extractAndDecorateCostA(guiGraphics, font, realCost, baseCost, frame.costX(), y);
+            if (!costB.isEmpty()) {
+                guiGraphics.fakeItem(costB, frame.secondCostX(), y);
+                guiGraphics.itemDecorations(font, costB, frame.secondCostX(), y);
             }
-        });
+
+            extractButtonArrows(guiGraphics, merchantOffer, frame.arrowX(), y);
+            guiGraphics.fakeItem(result, frame.resultX(), y);
+            guiGraphics.itemDecorations(font, result, frame.resultX(), y);
+
+            PlacedCaption caption = frame.captions().get(row);
+            if (!caption.text().isEmpty()) {
+                guiGraphics.text(font, caption.text(), caption.x(), caption.y(), CommonColors.WHITE);
+            }
+        }
     }
 
     private static void extractButtonArrows(
