@@ -30,7 +30,6 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 
@@ -233,20 +232,8 @@ public abstract class ChatComponentMixin {
 
     @Unique
     private int better_client$removeTrimmedLines(GuiMessage target, int oldScrollPos) {
-        int removedBelowViewport = 0;
-        int originalIndex = 0;
-        Iterator<GuiMessage.Line> iterator = this.trimmedMessages.iterator();
-        while (iterator.hasNext()) {
-            GuiMessage.Line line = iterator.next();
-            if (line.parent() == target) {
-                if (originalIndex < oldScrollPos) {
-                    removedBelowViewport++;
-                }
-                iterator.remove();
-            }
-            originalIndex++;
-        }
-        return removedBelowViewport;
+        return MessageStacker.removeContiguousLines(
+                this.trimmedMessages, line -> line.parent() == target, oldScrollPos);
     }
 
     @Unique
