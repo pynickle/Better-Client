@@ -3,7 +3,10 @@ package com.euphony.better_client.service;
 import com.euphony.better_client.config.option.TradingHudPos;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.ToIntFunction;
 
 /**
@@ -31,28 +34,64 @@ public final class TradingHudLayout {
     private TradingHudLayout() {}
 
     public static Frame layout(Request request) {
-        int rows = Math.min(request.captions().size(), MAX_ROWS);
-        int extra = request.showDiscountSpace() ? DISCOUNT_SPACE : 0;
-        int costX = costX(request, extra);
+        List<String> captions = request.captions();
+        return compute(
+                request.screenWidth(),
+                request.screenHeight(),
+                request.position(),
+                request.xOffset(),
+                request.yOffset(),
+                request.showDiscountSpace(),
+                captions.size(),
+                captions,
+                request.textWidth(),
+                ToIntFunction::applyAsInt);
+    }
+
+    private static <F> Frame compute(
+            int screenWidth,
+            int screenHeight,
+            TradingHudPos position,
+            int xOffset,
+            int yOffset,
+            boolean showDiscountSpace,
+            int offerCount,
+            List<String> captions,
+            F font,
+            TextWidth<F> textWidth) {
+        int rows = Math.max(0, Math.min(offerCount, MAX_ROWS));
+        int extra = showDiscountSpace ? DISCOUNT_SPACE : 0;
+        int costX = costX(screenWidth, position, xOffset, extra);
         int resultX = costX + RESULT_DX + extra;
-        int rowY = rowOrigin(request, rows) + ITEM_Y;
-        boolean captionBeforeCosts = request.position() == TradingHudPos.TOP_RIGHT
-                || request.position() == TradingHudPos.BOTTOM_RIGHT;
+        int rowY = rowOrigin(screenHeight, position, yOffset, rows) + ITEM_Y;
+        if (rows == 0) {
+            return new Frame(
+                    costX,
+                    costX + SECOND_COST_DX + extra,
+                    costX + ARROW_DX + extra,
+                    resultX,
+                    rowY,
+                    List.of());
+        }
+
+        boolean captionBeforeCosts = position == TradingHudPos.TOP_RIGHT
+                || position == TradingHudPos.BOTTOM_RIGHT;
         int captionRight = costX - CAPTION_GAP;
         int captionLeft = resultX + RESULT_WIDTH + CAPTION_GAP;
+        int maxWidth = captionBeforeCosts
+                ? captionRight - SCREEN_MARGIN
+                : screenWidth - SCREEN_MARGIN - captionLeft;
 
-        List<PlacedCaption> placed = new ArrayList<>(rows);
+        int captionCount = captions.size();
+        PlacedCaption[] placed = new PlacedCaption[rows];
         for (int row = 0; row < rows; row++) {
-            String raw = request.captions().get(row);
+            String raw = row < captionCount ? captions.get(row) : "";
             if (raw == null) {
                 raw = "";
             }
-            int maxWidth = captionBeforeCosts
-                    ? captionRight - SCREEN_MARGIN
-                    : request.screenWidth() - SCREEN_MARGIN - captionLeft;
-            String fitted = fit(raw, maxWidth, request.textWidth(), captionBeforeCosts);
-            int x = captionBeforeCosts ? captionRight - request.textWidth().applyAsInt(fitted) : captionLeft;
-            placed.add(new PlacedCaption(x, rowY + CAPTION_DY + row * ROW_STRIDE, fitted));
+            FittedCaption fitted = fit(raw, maxWidth, font, textWidth, captionBeforeCosts);
+            int x = captionBeforeCosts ? captionRight - fitted.width() : captionLeft;
+            placed[row] = new PlacedCaption(x, rowY + CAPTION_DY + row * ROW_STRIDE, fitted.text());
         }
         return new Frame(
                 costX,
@@ -60,53 +99,155 @@ public final class TradingHudLayout {
                 costX + ARROW_DX + extra,
                 resultX,
                 rowY,
-                List.copyOf(placed));
+                Collections.unmodifiableList(Arrays.asList(placed)));
     }
 
-    private static int costX(Request request, int extra) {
-        return switch (request.position()) {
+    private static int costX(int screenWidth, TradingHudPos position, int xOffset, int extra) {
+        return switch (position) {
             case TOP_LEFT, BOTTOM_LEFT -> SCREEN_MARGIN;
             case TOP_RIGHT, BOTTOM_RIGHT ->
-                    request.screenWidth() - SCREEN_MARGIN - COUNT_RIGHT - RESULT_DX - extra;
-            case CUSTOM -> request.xOffset() + CUSTOM_COST_DX;
+                    screenWidth - SCREEN_MARGIN - COUNT_RIGHT - RESULT_DX - extra;
+            case CUSTOM -> xOffset + CUSTOM_COST_DX;
         };
     }
 
-    private static int rowOrigin(Request request, int rows) {
-        return switch (request.position()) {
-            case BOTTOM_LEFT, BOTTOM_RIGHT -> request.screenHeight() - rows * ROW_STRIDE - SCREEN_MARGIN;
-            case CUSTOM -> SCREEN_MARGIN + request.yOffset();
+    private static int rowOrigin(int screenHeight, TradingHudPos position, int yOffset, int rows) {
+        return switch (position) {
+            case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - rows * ROW_STRIDE - SCREEN_MARGIN;
+            case CUSTOM -> SCREEN_MARGIN + yOffset;
             case TOP_LEFT, TOP_RIGHT -> SCREEN_MARGIN;
         };
     }
 
-    private static String fit(String text, int maxWidth, ToIntFunction<String> textWidth, boolean ellipsisOnTheLeft) {
+    private static <F> FittedCaption fit(
+            String text, int maxWidth, F font, TextWidth<F> textWidth, boolean ellipsisOnTheLeft) {
         if (text.isEmpty() || maxWidth < 0) {
-            return "";
+            return FittedCaption.EMPTY;
         }
-        if (textWidth.applyAsInt(text) <= maxWidth) {
-            return text;
+        int fullWidth = textWidth.measure(font, text);
+        if (fullWidth <= maxWidth) {
+            return new FittedCaption(text, fullWidth);
         }
-        if (textWidth.applyAsInt(ELLIPSIS) > maxWidth) {
-            return "";
+        int ellipsisWidth = textWidth.measure(font, ELLIPSIS);
+        if (ellipsisWidth > maxWidth) {
+            return FittedCaption.EMPTY;
         }
+        String bestText = ELLIPSIS;
+        int bestWidth = ellipsisWidth;
         int low = 0;
-        int high = text.length();
+        int high = text.length() - 1;
         while (low < high) {
             int mid = (low + high + 1) >>> 1;
             String candidate = ellipsisOnTheLeft
                     ? ELLIPSIS + text.substring(0, mid)
                     : text.substring(0, mid) + ELLIPSIS;
-            if (textWidth.applyAsInt(candidate) <= maxWidth) {
+            int candidateWidth = textWidth.measure(font, candidate);
+            if (candidateWidth <= maxWidth) {
                 low = mid;
+                bestText = candidate;
+                bestWidth = candidateWidth;
             } else {
                 high = mid - 1;
             }
         }
-        if (low == 0) {
-            return ELLIPSIS;
+        return new FittedCaption(bestText, bestWidth);
+    }
+
+    private static boolean captionsMatch(List<String> cached, List<String> current) {
+        return cached == current || cached.equals(current);
+    }
+
+    private static List<String> snapshotCaptions(List<String> captions) {
+        if (captions.isEmpty()) {
+            return List.of();
         }
-        return ellipsisOnTheLeft ? ELLIPSIS + text.substring(0, low) : text.substring(0, low) + ELLIPSIS;
+        try {
+            return List.copyOf(captions);
+        } catch (NullPointerException ignored) {
+            return Collections.unmodifiableList(new ArrayList<>(captions));
+        }
+    }
+
+    @FunctionalInterface
+    public interface TextWidth<F> {
+        int measure(F font, String text);
+    }
+
+    public static final class Cache<F> {
+        private final TextWidth<F> textWidth;
+        private Frame cachedFrame;
+        private int screenWidth;
+        private int screenHeight;
+        private TradingHudPos position;
+        private int xOffset;
+        private int yOffset;
+        private boolean showDiscountSpace;
+        private int offerCount;
+        private List<String> captions;
+        private F font;
+
+        public Cache(TextWidth<F> textWidth) {
+            this.textWidth = Objects.requireNonNull(textWidth, "textWidth");
+        }
+
+        public Frame layout(
+                int screenWidth,
+                int screenHeight,
+                TradingHudPos position,
+                int xOffset,
+                int yOffset,
+                boolean showDiscountSpace,
+                int offerCount,
+                List<String> captions,
+                F font) {
+            List<String> safeCaptions = captions == null ? List.of() : captions;
+            if (cachedFrame != null
+                    && this.offerCount == offerCount
+                    && this.screenWidth == screenWidth
+                    && this.screenHeight == screenHeight
+                    && this.position == position
+                    && this.xOffset == xOffset
+                    && this.yOffset == yOffset
+                    && this.showDiscountSpace == showDiscountSpace
+                    && this.font == font
+                    && captionsMatch(this.captions, safeCaptions)) {
+                return cachedFrame;
+            }
+
+            Frame frame = compute(
+                    screenWidth,
+                    screenHeight,
+                    position,
+                    xOffset,
+                    yOffset,
+                    showDiscountSpace,
+                    offerCount,
+                    safeCaptions,
+                    font,
+                    textWidth);
+            this.screenWidth = screenWidth;
+            this.screenHeight = screenHeight;
+            this.position = position;
+            this.xOffset = xOffset;
+            this.yOffset = yOffset;
+            this.showDiscountSpace = showDiscountSpace;
+            this.offerCount = offerCount;
+            this.captions = snapshotCaptions(safeCaptions);
+            this.font = font;
+            this.cachedFrame = frame;
+            return frame;
+        }
+
+        public void invalidate() {
+            this.cachedFrame = null;
+            this.position = null;
+            this.captions = null;
+            this.font = null;
+        }
+    }
+
+    private record FittedCaption(String text, int width) {
+        private static final FittedCaption EMPTY = new FittedCaption("", 0);
     }
 
     public record Request(

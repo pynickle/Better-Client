@@ -1,5 +1,6 @@
 package com.euphony.better_client.client.events;
 
+import com.euphony.better_client.client.renderer.TradingHudRenderer;
 import com.euphony.better_client.platform.Platform;
 import com.euphony.better_client.utils.data.MerchantInfo;
 import com.euphony.better_client.utils.mc.TradingUtils;
@@ -99,6 +100,7 @@ public class TradingHudEvent {
 
     private static void clearMerchantInfo() {
         MerchantInfo.getInstance().reset();
+        TradingHudRenderer.invalidateLayoutCache();
         lastRequestedEntityId = Integer.MIN_VALUE;
         lastRequestTick = Integer.MIN_VALUE;
     }
