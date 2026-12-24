@@ -1,3 +1,16 @@
+## [12.2.1](https://github.com/pynickle/Better-Client/compare/v12.2.0...v12.2.1) (2026-12-24)
+
+### ⚡ Performance Improvements
+
+* **chat:** bulk-clear stacked wrapped lines with early exit ([ffa56e7](https://github.com/pynickle/Better-Client/commit/ffa56e7b6ce9898c1c4ecd87fc4a599220ccf264)), references [#29](https://github.com/pynickle/Better-Client/issues/29)
+* **potion-bar:** cache visible entries and avoid per-frame allocations ([e717e67](https://github.com/pynickle/Better-Client/commit/e717e6781a490f6390ac3e99d4737c71285acafa)), references [#25](https://github.com/pynickle/Better-Client/issues/25)
+* **trading-hud:** cache trading HUD layout and avoid duplicate caption measurement ([a96ab11](https://github.com/pynickle/Better-Client/commit/a96ab11a2ec6b82065010af23ac05f8f4eec2f91)), references [#24](https://github.com/pynickle/Better-Client/issues/24)
+* **world:** stream world play-time extraction from statistics JSON ([c79c9d4](https://github.com/pynickle/Better-Client/commit/c79c9d484f8ed76aa8f58b53ec1f6eb19fc89b96)), references [#27](https://github.com/pynickle/Better-Client/issues/27)
+
+### 👷 CI/CD
+
+* **release:** include Minecraft 26.4.1 in published game versions ([2b61e98](https://github.com/pynickle/Better-Client/commit/2b61e9881945b1bedd8813986ab3cb5007e6f303))
+
 ## [12.2.0](https://github.com/pynickle/Better-Client/compare/v12.1.5...v12.2.0) (2026-12-23)
 
 ### ✨ Features
