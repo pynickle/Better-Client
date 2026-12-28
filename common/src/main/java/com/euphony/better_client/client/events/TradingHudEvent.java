@@ -2,13 +2,13 @@ package com.euphony.better_client.client.events;
 
 import com.euphony.better_client.client.renderer.TradingHudRenderer;
 import com.euphony.better_client.platform.Platform;
+import com.euphony.better_client.service.TradingHudSession;
 import com.euphony.better_client.utils.data.MerchantInfo;
 import com.euphony.better_client.utils.mc.TradingUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -24,15 +24,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.lang.reflect.Method;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.OptionalInt;
 
 import static com.euphony.better_client.BetterClient.config;
 
 public class TradingHudEvent {
-    private static final int REQUEST_COOLDOWN_TICKS = 5;
-    private static final long REQUEST_TIMEOUT_MS = 3000;
     private static final boolean EASY_VILLAGERS_LOADED = Platform.isModLoaded("easy_villagers");
     private static final ClassValue<EasyVillagersReflect> EASY_VILLAGERS_METHODS = new ClassValue<>() {
         @Override
@@ -40,11 +35,7 @@ public class TradingHudEvent {
             return EasyVillagersReflect.resolve(type);
         }
     };
-    private static boolean isWindowOpen = false;
-    private static final Deque<PendingInteraction> pendingInteractions = new ArrayDeque<>();
-    private static OptionalInt hudContainerId = OptionalInt.empty();
-    private static int lastRequestedEntityId = Integer.MIN_VALUE;
-    private static int lastRequestTick = Integer.MIN_VALUE;
+    private static final TradingHudSession SESSION = new TradingHudSession();
 
     public static void clientLevelPost(ClientLevel clientLevel) {
         if (!config.enableTradingHud) {
@@ -63,12 +54,13 @@ public class TradingHudEvent {
             return;
         }
 
-        if (!config.enableTradingHudWhileSneaking && player.isShiftKeyDown()) {
+        if (player.isSpectator() || (!config.enableTradingHudWhileSneaking && player.isShiftKeyDown())) {
             clearMerchantInfo();
             return;
         }
 
-        Entity tradableEntity = TradingUtils.getCrosshairTradableEntity(minecraft, isWindowOpen);
+        Entity tradableEntity = TradingUtils.getCrosshairTradableEntity(
+                minecraft, SESSION.isWindowOpen(), config.enableTradingHudWhileSneaking);
         handleTradableEntity(tradableEntity, player);
     }
 
@@ -80,17 +72,11 @@ public class TradingHudEvent {
                 return;
             }
 
-            // A busy or sleeping villager never replies with a screen. Leave it untracked so the
-            // next real trader is not paired with a request that cannot complete.
-            if (!TradingUtils.expectsMerchantScreen(entity)) {
-                return;
-            }
-
-            if (shouldRequestOffers(entity, player)) {
+            if (SESSION.shouldRequestOffers(entity.getId(), player.tickCount)) {
                 merchantInfo.reset();
                 merchantInfo.setLastEntityId(entity.getId());
                 sendInteractionPacket(entity, player);
-            } else if (entity.getId() == lastRequestedEntityId) {
+            } else if (SESSION.isLastRequestedEntity(entity.getId())) {
                 merchantInfo.setLastEntityId(entity.getId());
             }
         } else {
@@ -101,32 +87,19 @@ public class TradingHudEvent {
     private static void clearMerchantInfo() {
         MerchantInfo.getInstance().reset();
         TradingHudRenderer.invalidateLayoutCache();
-        lastRequestedEntityId = Integer.MIN_VALUE;
-        lastRequestTick = Integer.MIN_VALUE;
-    }
-
-    private static boolean shouldRequestOffers(Entity entity, LocalPlayer player) {
-        int currentTick = player.tickCount;
-        int entityId = entity.getId();
-        if (entityId == lastRequestedEntityId && currentTick - lastRequestTick < REQUEST_COOLDOWN_TICKS) {
-            return false;
-        }
-
-        lastRequestedEntityId = entityId;
-        lastRequestTick = currentTick;
-        return true;
+        SESSION.clearRequestCooldown();
     }
 
     private static void sendInteractionPacket(Entity entity, LocalPlayer player) {
         ServerboundInteractPacket packet = ServerboundInteractPacket.createInteractionPacket(
                 entity, player.isShiftKeyDown(), InteractionHand.MAIN_HAND);
-        trackPendingInteraction(true);
+        SESSION.recordHudRequest();
         player.connection.send(packet);
     }
 
     /** Records a player click whose packet can open a merchant screen, in send order. */
     public static void markPlayerMerchantInteraction() {
-        trackPendingInteraction(false);
+        SESSION.recordPlayerInteraction();
     }
 
     /**
@@ -147,31 +120,13 @@ public class TradingHudEvent {
         return easyVillagersTraderOpens(blockEntity, player, hand);
     }
 
-    private static void trackPendingInteraction(boolean hudRequest) {
-        pendingInteractions.addLast(new PendingInteraction(hudRequest, System.currentTimeMillis()));
-        retireStaleInteractions();
-    }
-
     /**
-     * Drops a lost reply only when a newer interaction is waiting, and drops player markers that never
-     * produced a merchant screen. A lone HUD request stays queued so a late reply is still suppressed
-     * after the player looks away.
+     * Handles an incoming open-screen packet. Only vanilla {@code MenuType.MERCHANT} screens are
+     * ever suppressed for the HUD; other menu types leave the screen open and retire a leading
+     * player interaction marker if present.
      */
-    private static void retireStaleInteractions() {
-        long now = System.currentTimeMillis();
-        while (pendingInteractions.size() > 1 && isExpired(pendingInteractions.peekFirst(), now)) {
-            pendingInteractions.pollFirst();
-        }
-
-        while (!pendingInteractions.isEmpty()
-                && !pendingInteractions.peekFirst().hudRequest()
-                && isExpired(pendingInteractions.peekFirst(), now)) {
-            pendingInteractions.pollFirst();
-        }
-    }
-
-    private static boolean isExpired(PendingInteraction interaction, long now) {
-        return now - interaction.sentAtMs() > REQUEST_TIMEOUT_MS;
+    public static boolean handleOpenScreen(boolean vanillaMerchantMenu, int containerId) {
+        return SESSION.handleOpenScreen(vanillaMerchantMenu, containerId);
     }
 
     /**
@@ -179,41 +134,25 @@ public class TradingHudEvent {
      * them in the order they were sent. Returns true when the screen answers a HUD request and must be suppressed.
      */
     public static boolean claimHudScreen(int containerId) {
-        retireStaleInteractions();
-        PendingInteraction interaction = pendingInteractions.pollFirst();
-        if (interaction == null || !interaction.hudRequest()) {
-            return false;
-        }
-
-        hudContainerId = OptionalInt.of(containerId);
-        return true;
+        return SESSION.claimHudScreen(containerId);
     }
 
     /** Drops a player marker whose click opened some other menu, such as the auto trader. */
     public static void discardPlayerInteractionForOtherScreen() {
-        retireStaleInteractions();
-        PendingInteraction interaction = pendingInteractions.peekFirst();
-        if (interaction != null && !interaction.hudRequest()) {
-            pendingInteractions.pollFirst();
-        }
+        SESSION.discardPlayerInteractionForOtherScreen();
     }
 
     /** Returns true if the offers belong to a screen suppressed by {@link #claimHudScreen(int)}. */
     public static boolean completeHudOffers(int containerId) {
-        if (hudContainerId.isEmpty() || hudContainerId.getAsInt() != containerId) {
-            return false;
-        }
-
-        hudContainerId = OptionalInt.empty();
-        return true;
+        return SESSION.completeHudOffers(containerId);
     }
 
     public static boolean isWindowOpen() {
-        return isWindowOpen;
+        return SESSION.isWindowOpen();
     }
 
     public static void setWindowOpen(boolean windowOpen) {
-        isWindowOpen = windowOpen;
+        SESSION.setWindowOpen(windowOpen);
     }
 
     public static void reset() {
@@ -222,9 +161,7 @@ public class TradingHudEvent {
     }
 
     private static void resetPendingInteractions() {
-        pendingInteractions.clear();
-        hudContainerId = OptionalInt.empty();
-        isWindowOpen = false;
+        SESSION.resetPendingInteractions();
     }
 
     /**
@@ -299,6 +236,4 @@ public class TradingHudEvent {
             }
         }
     }
-
-    private record PendingInteraction(boolean hudRequest, long sentAtMs) {}
 }
