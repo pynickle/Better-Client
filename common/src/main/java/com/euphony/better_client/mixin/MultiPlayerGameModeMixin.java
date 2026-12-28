@@ -89,7 +89,7 @@ public abstract class MultiPlayerGameModeMixin {
             EntityHitResult hitResult,
             InteractionHand hand,
             CallbackInfoReturnable<InteractionResult> cir) {
-        if (!config.enableTradingHud || player.isSpectator() || !TradingUtils.expectsMerchantScreen(entity)) {
+        if (!config.enableTradingHud || !TradingUtils.expectsMerchantScreenOnPlayerInteract(entity, player, hand)) {
             return;
         }
 

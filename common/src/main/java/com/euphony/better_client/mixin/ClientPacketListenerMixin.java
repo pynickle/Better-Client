@@ -55,9 +55,12 @@ public class ClientPacketListenerMixin {
             return;
         }
 
-        MerchantInfo.getInstance().setOffers(packet.getOffers());
+        boolean hudOffers = TradingHudEvent.completeHudOffers(packet.getContainerId());
+        if (hudOffers || MerchantInfo.getInstance().hasLastEntity()) {
+            MerchantInfo.getInstance().setOffers(packet.getOffers());
+        }
 
-        if (TradingHudEvent.completeHudOffers(packet.getContainerId())) {
+        if (hudOffers) {
             ci.cancel();
         }
     }
@@ -68,14 +71,9 @@ public class ClientPacketListenerMixin {
             return;
         }
 
-        if (packet.getType() == MenuType.MERCHANT && TradingHudEvent.claimHudScreen(packet.getContainerId())) {
+        if (TradingHudEvent.handleOpenScreen(packet.getType() == MenuType.MERCHANT, packet.getContainerId())) {
             ci.cancel();
             better_client$closeContainer(packet.getContainerId());
-            return;
-        }
-
-        if (packet.getType() != MenuType.MERCHANT) {
-            TradingHudEvent.discardPlayerInteractionForOtherScreen();
         }
     }
 
