@@ -1,3 +1,9 @@
+## [1.13.2](https://github.com/pynickle/Better-Client/compare/v1.13.1...v1.13.2) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* **trading-hud:** gate non-vanilla merchants and unsafe held items ([ec1e177](https://github.com/pynickle/Better-Client/commit/ec1e1772fc4cf54b0eae50c71554e8d262152c7b))
+
 ## [1.13.1](https://github.com/pynickle/Better-Client/compare/v1.13.0...v1.13.1) (2026-12-24)
 
 ### ⚡ Performance Improvements
