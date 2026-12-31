@@ -1,3 +1,13 @@
+## [9.8.3](https://github.com/pynickle/Better-Client/compare/v9.8.2...v9.8.3) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* **bundle-panel:** end scrollbar drag when the screen misses a release ([c333a50](https://github.com/pynickle/Better-Client/commit/c333a50c9df1a2b545846dd299215faf3d4003cf)), closes [#26](https://github.com/pynickle/Better-Client/issues/26)
+
+### ⚡ Performance Improvements
+
+* **bundle-panel:** avoid per-frame input polling and redundant effect and slot checks ([509f223](https://github.com/pynickle/Better-Client/commit/509f223d8ca77c462048d8a860863b305b3d1f18)), closes [#26](https://github.com/pynickle/Better-Client/issues/26)
+
 ## [9.8.2](https://github.com/pynickle/Better-Client/compare/v9.8.1...v9.8.2) (2026-12-31)
 
 ### 🐛 Bug Fixes
