@@ -1,3 +1,17 @@
+## [12.2.2](https://github.com/pynickle/Better-Client/compare/v12.2.1...v12.2.2) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* **trading-hud:** gate non-vanilla merchants and unsafe held items ([f09182d](https://github.com/pynickle/Better-Client/commit/f09182d71053cde513d1f7b9af23667591013b42))
+
+### ⚡ Performance Improvements
+
+* **bundle-panel:** eliminate per-frame keyboard polling, effect re-sizing, and deep slot checks ([7f70edc](https://github.com/pynickle/Better-Client/commit/7f70edcd77f83136c1a6e2aa37caa5faa6f7d817)), references [#26](https://github.com/pynickle/Better-Client/issues/26)
+
+### 🔧 Miscellaneous Changes
+
+* **build:** bump Minecraft to 26.4.1 and dependencies ([64b43b7](https://github.com/pynickle/Better-Client/commit/64b43b7e2a002c4d154214c8b5ebdb1c0faa7df9))
+
 ## [12.2.1](https://github.com/pynickle/Better-Client/compare/v12.2.0...v12.2.1) (2026-12-24)
 
 ### ⚡ Performance Improvements
