@@ -8,7 +8,10 @@
     "AmbientEffectsHudMixin",
     "BundlePanelContainerScreenMixin",
     "BundlePanelInventoryScreenMixin",
+    "BundlePanelKeyboardHandlerMixin",
+    "BundlePanelMouseHandlerMixin",
     "BundlePanelRecipeBookScreenMixin",
+    "BundlePanelWindowMixin",
     "accessor.BundlePanelContainerScreenAccessor",
     "accessor.BundlePanelRecipeBookAccessor",
     "BookEditScreenMixin",
@@ -44,7 +47,8 @@
   "mixins": [
     "LevelStorageSourceMixin",
     "LevelSummaryMixin",
-    "SuspiciousStewEffectsMixin"
+    "SuspiciousStewEffectsMixin",
+    "accessor.PatchedDataComponentMapAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
