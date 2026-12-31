@@ -75,10 +75,6 @@ public final class BundlePanelEvent {
         BundlePanelInputTracker.CLIENT.clear();
     }
 
-    public static boolean isAnyInputHeld() {
-        return BundlePanelInputTracker.CLIENT.anyHeld();
-    }
-
     public static void reconcileHeldInput(long window, boolean windowActive) {
         if (!windowActive) {
             BundlePanelInputTracker.CLIENT.clear();

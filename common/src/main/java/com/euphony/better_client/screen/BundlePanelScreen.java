@@ -5,6 +5,7 @@ import com.euphony.better_client.config.Config;
 import com.euphony.better_client.mixin.accessor.BundlePanelContainerScreenAccessor;
 import com.euphony.better_client.mixin.accessor.BundlePanelRecipeBookAccessor;
 import com.euphony.better_client.service.BundlePanelEffectsCache;
+import com.euphony.better_client.service.BundlePanelInputTracker;
 import com.euphony.better_client.service.BundlePanelSession;
 import com.euphony.better_client.service.MinecraftBundlePanelMenu;
 import com.euphony.better_client.utils.mc.KeyUtils;
@@ -163,9 +164,13 @@ public final class BundlePanelScreen {
     private boolean anyInputHeld() {
         if (!minecraft.isWindowActive()) {
             BundlePanelEvent.clearHeldInput();
-            return false;
         }
-        return draggingScrollbar || BundlePanelEvent.isAnyInputHeld();
+        // An overlay can consume the release before it reaches the screen.
+        if (draggingScrollbar && !BundlePanelInputTracker.CLIENT.isMouseHeld(InputConstants.MOUSE_BUTTON_LEFT)) {
+            draggingScrollbar = false;
+            shieldRelease = false;
+        }
+        return BundlePanelInputTracker.CLIENT.anyHeld();
     }
 
     private void focusSearch(boolean focused) {

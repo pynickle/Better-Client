@@ -67,6 +67,29 @@ class BundlePanelInputTrackerTest {
     }
 
     @Test
+    void scrollbarDragEndsWhenTheScreenMissesLeftReleaseEvenWithOtherInputsHeld() {
+        BundlePanelInputTracker tracker = new BundlePanelInputTracker();
+        tracker.onMousePress(0);
+        tracker.onMousePress(1);
+        assertTrue(tracker.isMouseHeld(0));
+
+        // A loading overlay can swallow the screen release after the raw callback.
+        tracker.onMouseRelease(0);
+        assertFalse(tracker.isMouseHeld(0));
+        assertTrue(tracker.anyHeld());
+
+        tracker.onMousePress(0);
+        tracker.reconcileButtons(button -> button == 1);
+        assertFalse(tracker.isMouseHeld(0));
+        assertTrue(tracker.isMouseHeld(1));
+
+        tracker.onMousePress(0);
+        tracker.onWindowFocusChanged(false);
+        assertFalse(tracker.isMouseHeld(0));
+        assertFalse(tracker.anyHeld());
+    }
+
+    @Test
     void windowBlurAndClearReleaseAllTrackedInputs() {
         BundlePanelInputTracker tracker = new BundlePanelInputTracker();
         tracker.onKeyPress(340);

@@ -39,11 +39,15 @@ public final class BundlePanelInputTracker {
         }
     }
 
-    public void onMousePress(int button) {
-        if (button < 0) return;
+    public boolean isMouseHeld(int button) {
         for (int i = 0; i < heldButtonCount; i++) {
-            if (heldButtons[i] == button) return;
+            if (heldButtons[i] == button) return true;
         }
+        return false;
+    }
+
+    public void onMousePress(int button) {
+        if (button < 0 || isMouseHeld(button)) return;
         if (heldButtonCount == heldButtons.length) {
             heldButtons = Arrays.copyOf(heldButtons, heldButtons.length * 2);
         }
